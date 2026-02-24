@@ -1,4 +1,7 @@
-Frontend To-Do — Inventory & Therapist Supply Request
+# Frontend To-Do — Inventory & Therapist Supply Request
+## Dhania Tiaraputri Herdiani
+## 2306165881
+
 Inventory Management
 1. Read Inventory List
 - Buat halaman tabel daftar inventori
