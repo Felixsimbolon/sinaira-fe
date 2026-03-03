@@ -8,6 +8,7 @@ import HelloWorld from './components/HelloWorld.vue'
 
     <div class="wrapper">
       <HelloWorld msg="SiNaira FE" />
+      <p class="text-black-70">Tes</p>
     </div>
   </header>
 
