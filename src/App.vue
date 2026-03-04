@@ -1,21 +1,37 @@
 <script setup lang="ts">
 import Typography from './components/common/Typography.vue';
+import Button from './components/ui/button/Button.vue';
 </script>
 
 <template>
   <header>
-    <img alt="Vue logo" class="logo" src="@/assets/logo.svg" width="125" height="125" />
 
-    <div class="flex flex-col">
+
+    <div class="flex flex-col items-center">
+      <div >
+
+      </div>
       <Typography :variant="'h1'" :color="'text-primary-700'">
         H1
       </Typography>
       <Typography :variant="'b1'">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Curabitur pulvinar, sapien ut feugiat porta, tortor ante dictum lacus, lacinia commodo nibh ex eu nunc. Nullam ac congue augue. Donec quis nisl dictum, blandit massa ac, auctor velit. Aliquam iaculis vitae metus id sodales. Vestibulum bibendum ultricies lorem sit amet rutrum. Nulla facilisi. Nam accumsan pretium lacus, a dictum neque. Vivamus eget purus et lectus euismod molestie vel ac lectus. Fusce posuere, turpis ac cursus hendrerit, augue dolor egestas nunc, sit amet viverra velit dolor at nibh.
         Etiam mi nibh, tristique aliquet dignissim a, condimentum hendrerit nisl. Proin quis vehicula diam, eget suscipit libero. Donec orci diam, sodales ut facilisis ut, blandit ac risus. Pellentesque lobortis cursus arcu non facilisis. Cras imperdiet consequat nibh quis dictum. Aenean imperdiet mauris nec tempor tincidunt. Quisque euismod vehicula diam, sit amet gravida orci varius ac. Vestibulum vitae turpis vitae felis vulputate dapibus. Aenean at nisl at nulla eleifend auctor non et diam. Cras ipsum arcu, fermentum at rutrum et, consequat a est. Aliquam iaculis malesuada dolor, sed interdum arcu dignissim sit amet. Etiam molestie ut purus non vehicula.
-        Curabitur commodo nec purus congue euismod. Sed ac bibendum risus, id dictum magna. Phasellus venenatis nec ante sit amet mattis. Etiam euismod, risus eget scelerisque ullamcorper, arcu risus suscipit lorem, ac tincidunt lectus augue non dui. Sed blandit libero lorem, vel cursus elit ornare vel. Ut urna enim, condimentum id arcu sed, efficitur fringilla tortor. Nam imperdiet ullamcorper velit, vitae imperdiet lectus bibendum vitae. Proin tempus ipsum lectus, quis hendrerit elit ultrices vitae. Nullam mattis auctor elit, in condimentum arcu hendrerit at. Aliquam ultricies sagittis condimentum. Praesent posuere elit sed ligula ullamcorper hendrerit. Vivamus maximus justo ac sem vestibulum blandit. Proin pulvinar odio ut lorem tristique congue. Nulla mollis consequat erat id porta.
-        Nulla rutrum ex eu arcu tincidunt blandit. Pellentesque eget mattis massa, eu gravida ex. Aliquam rhoncus auctor consectetur. Quisque eleifend, leo vel ultrices ullamcorper, risus augue imperdiet magna, ut bibendum dui eros ut arcu. Praesent porta libero lectus, eu pharetra velit ultricies ut. Sed porttitor egestas congue. Pellentesque ultrices est risus, eu iaculis sem hendrerit sit amet. Pellentesque eu mauris lobortis, volutpat tortor quis, tempus est. Integer elit sem, eleifend sed convallis in, sagittis sit amet orci. Vivamus ac nunc tincidunt tellus ornare semper eu ut nulla. Vivamus eget maximus tortor. Cras id diam mauris. Vivamus non magna metus.
-        Pellentesque dapibus posuere purus, vel facilisis risus tristique vel. Aenean eu elementum odio, nec sodales sem. Nam bibendum laoreet purus in accumsan. Mauris in lobortis enim. Aliquam magna tortor, vestibulum nec ante in, scelerisque vulputate nisi. Duis sed vestibulum magna, vel facilisis dui. Curabitur eleifend porttitor turpis, in convallis justo maximus vitae.
       </Typography>
+
+      <div class="flex flex-row items-center gap-10">
+        <Button class=" ">
+          Default
+        </Button>
+        <Button class=" "  disabled>
+          Default Disabled
+        </Button>
+        <Button class=" " :variant="'outline'">
+          Outline
+        </Button>
+        <Button class=" "  disabled :variant="'outline'">
+          Outline Disabled
+        </Button>
+      </div>
     </div>
   </header>
 
