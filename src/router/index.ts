@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import HomeView from '../views/HomeView.vue'
 
 const router = createRouter({
@@ -32,21 +33,54 @@ const router = createRouter({
           path: '',
           name: 'admin-dashboard',
           component: () => import('../views/admin/DashboardView.vue'),
+          meta: { disallowTherapist: true },
         },
         {
           path: 'accounts',
           name: 'admin-accounts',
           component: () => import('../views/admin/AccountListView.vue'),
+          meta: { disallowTherapist: true },
         },
         {
           path: 'accounts/create',
           name: 'admin-accounts-create',
           component: () => import('../views/admin/AccountCreateView.vue'),
+          meta: { disallowTherapist: true },
         },
         {
           path: 'accounts/:id/edit',
           name: 'admin-accounts-edit',
           component: () => import('../views/admin/AccountEditView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
+          path: 'therapists',
+          name: 'admin-therapists',
+          component: () => import('../views/admin/TherapistListView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
+          path: 'therapists/create',
+          name: 'admin-therapists-create',
+          component: () => import('../views/admin/TherapistCreateView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
+          path: 'therapists/:id/edit',
+          name: 'admin-therapists-edit',
+          component: () => import('../views/admin/TherapistEditView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
+          path: 'therapists/:id',
+          name: 'admin-therapists-detail',
+          component: () => import('../views/admin/TherapistDetailView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
+          path: 'my-sessions',
+          name: 'admin-my-sessions',
+          component: () => import('../views/admin/DashboardView.vue'),
         },
       ],
     },
@@ -61,6 +95,13 @@ router.beforeEach((to) => {
   // redirect to the admin login page.
   if (to.meta.requiresAuth && !isAuthenticated) {
     return { name: 'admin-login' }
+  }
+
+  // Additional guard: therapist role cannot access certain admin pages
+  const authStore = useAuthStore()
+  if (to.meta.disallowTherapist && authStore.currentRole === 'THERAPIST') {
+    // Therapist diarahkan ke halaman Sesi Saya sebagai home mereka.
+    return { name: 'admin-my-sessions' }
   }
 })
 

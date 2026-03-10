@@ -1,0 +1,34 @@
+import apiClient from './client'
+import type { Therapist } from '@/types/therapist'
+
+export function getTherapists() {
+  return apiClient.get<Therapist[]>('/api/therapists/')
+}
+
+export function createTherapist(payload: {
+  name: string
+  email: string
+  license_number: string
+}) {
+  return apiClient.post<Therapist>('/api/therapists/', payload)
+}
+
+export function getTherapistById(id: number) {
+  return apiClient.get<Therapist>(`/api/therapists/${id}/`)
+}
+
+export function updateTherapist(
+  id: number,
+  payload: Partial<{
+    name: string
+    email: string
+    license_number: string
+  }>,
+) {
+  return apiClient.put<Therapist>(`/api/therapists/${id}/`, payload)
+}
+
+export function deleteTherapist(id: number) {
+  return apiClient.delete<void>(`/api/therapists/${id}/`)
+}
+
