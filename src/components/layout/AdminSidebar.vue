@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -66,6 +67,30 @@ const sidebarMenu = [
   },
 ]
 
+const filteredSidebarMenu = computed(() => {
+  const role = authStore.currentRole
+
+  if (role === 'THERAPIST') {
+    const hiddenPaths = new Set([
+      '/admin', // dashboard
+      '/admin/accounts',
+      '/admin/therapists',
+      '/admin/membership',
+      '/admin/promo',
+      '/admin/reports',
+    ])
+
+    return sidebarMenu
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !hiddenPaths.has(item.to)),
+      }))
+      .filter((group) => group.items.length > 0)
+  }
+
+  return sidebarMenu
+})
+
 function isActive(to: string): boolean {
   return route.path === to
 }
@@ -88,7 +113,7 @@ function handleLogout() {
 
     <!-- Menu -->
     <SidebarContent class="bg-primary-800  py-4">
-      <SidebarGroup v-for="group in sidebarMenu" :key="group.label">
+      <SidebarGroup v-for="group in filteredSidebarMenu" :key="group.label">
         <SidebarGroupLabel class="text-grey-400 text-[11px] tracking-wider mb-1">
           {{ group.label }}
         </SidebarGroupLabel>
