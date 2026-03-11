@@ -12,6 +12,10 @@ export async function getAccountById(id: number) {
   return { data: account }
 }
 
+export function getCurrentAccount() {
+  return apiClient.get<Account>('/api/accounts/me/')
+}
+
 export function createAccount(data: {
   name: string
   username: string
