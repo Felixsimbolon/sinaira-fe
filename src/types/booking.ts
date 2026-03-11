@@ -1,0 +1,48 @@
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+
+export interface BookingCreatePayload {
+  nama: string
+  alamat: string
+  kota: string
+  no_hp: string
+  tgl_treatment: string
+  jam_treatment: string
+  perawatan_pilihan: string
+  aromatherapy_oil: 'JASMINE' | 'LAVENDER' | 'ROSE' | 'SANDALWOOD'
+  kondisi_khusus?: string
+  tahu_dari?: string
+}
+
+export interface BookingListItem {
+  booking_id: string
+  nama: string
+  no_hp: string
+  jadwal: string
+  perawatan_pilihan: string
+  status: BookingStatus
+}
+
+export interface TherapistInfo {
+  id: number
+  username: string
+  name: string
+}
+
+export interface BookingDetail {
+  booking_id: string
+  nama: string
+  alamat: string
+  kota: string
+  no_hp: string
+  tgl_treatment: string
+  jam_treatment: string
+  perawatan_pilihan: string
+  aromatherapy_oil: string
+  kondisi_khusus: string
+  tahu_dari: string
+  status: BookingStatus
+  therapist: TherapistInfo | null
+  notes: string
+  created_at: string
+  updated_at: string
+}
