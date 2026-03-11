@@ -17,7 +17,7 @@ import {
   TableRow,
   TableEmpty,
 } from '@/components/ui/table'
-import { Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { Eye, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 
 const router = useRouter()
 
@@ -119,7 +119,7 @@ async function handleDelete(id: number) {
             <TableHead>Nama Lengkap</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Nomor Lisensi</TableHead>
-            <TableHead class="w-24 text-right">Aksi</TableHead>
+            <TableHead class="w-32 text-right">Aksi</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -141,6 +141,15 @@ async function handleDelete(id: number) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  :aria-label="'Lihat detail ' + t.name"
+                  @click="goToDetail(t.id)"
+                >
+                  <Eye class="size-4 text-grey-600" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  :aria-label="'Edit ' + t.name"
                   @click="goToEdit(t.id)"
                 >
                   <Pencil class="size-4 text-grey-500" />
@@ -148,6 +157,7 @@ async function handleDelete(id: number) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  :aria-label="'Hapus ' + t.name"
                   @click="handleDelete(t.id)"
                 >
                   <Trash2 class="size-4 text-red-500" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -95,14 +95,16 @@ const validationErrors = computed(() => {
   if (touched.value.password && props.mode !== 'edit' && !form.value.password) {
     errors.password = 'Password wajib diisi.'
   }
-  if (touched.value.specialization && !form.value.specialization.trim()) {
-    errors.specialization = 'Spesialisasi wajib dipilih.'
-  }
-  if (touched.value.years_experience && !form.value.years_experience) {
-    errors.years_experience = 'Tahun pengalaman wajib diisi.'
-  }
-  if (touched.value.consultation_rate && !form.value.consultation_rate) {
-    errors.consultation_rate = 'Tarif konsultasi wajib diisi.'
+  if (props.mode !== 'edit') {
+    if (touched.value.specialization && !form.value.specialization.trim()) {
+      errors.specialization = 'Spesialisasi wajib dipilih.'
+    }
+    if (touched.value.years_experience && !form.value.years_experience) {
+      errors.years_experience = 'Tahun pengalaman wajib diisi.'
+    }
+    if (touched.value.consultation_rate && !form.value.consultation_rate) {
+      errors.consultation_rate = 'Tarif konsultasi wajib diisi.'
+    }
   }
 
   return errors
@@ -115,6 +117,10 @@ const isFormValid = computed(() => {
     (props.mode === 'edit' || f.username.trim()) &&
     f.email.trim() &&
     (props.mode === 'edit' || !!f.password)
+
+  if (props.mode === 'edit') {
+    return hasAccountFields
+  }
 
   const hasTherapistFields =
     f.specialization.trim() &&
