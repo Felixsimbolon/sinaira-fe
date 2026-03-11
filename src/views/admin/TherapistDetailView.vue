@@ -80,16 +80,39 @@ function goEdit() {
             {{ therapist.license_number || '—' }}
           </Typography>
         </div>
+        <div>
+          <Typography variant="label" color="text-grey-500">Spesialisasi</Typography>
+          <Typography variant="b2">{{ therapist.specialization || '—' }}</Typography>
+        </div>
+        <div>
+          <Typography variant="label" color="text-grey-500">Tahun Pengalaman</Typography>
+          <Typography variant="b2">{{ therapist.years_experience ?? '—' }}</Typography>
+        </div>
+        <div>
+          <Typography variant="label" color="text-grey-500">Tarif Konsultasi (Rp)</Typography>
+          <Typography variant="b2">
+            {{ therapist.consultation_rate != null ? therapist.consultation_rate.toLocaleString('id-ID') : '—' }}
+          </Typography>
+        </div>
+        <div>
+          <Typography variant="label" color="text-grey-500">Status</Typography>
+          <Typography variant="b2">{{ therapist.is_active ? 'Aktif' : 'Nonaktif' }}</Typography>
+        </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div v-if="therapist.bio" class="pt-2">
+        <Typography variant="label" color="text-grey-500">Bio Singkat</Typography>
+        <Typography variant="b2" class="mt-1 whitespace-pre-wrap">{{ therapist.bio }}</Typography>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t">
         <div>
           <Typography variant="label" color="text-grey-500">Dibuat</Typography>
-          <Typography variant="b2">{{ therapist.created_at }}</Typography>
+          <Typography variant="b2">{{ therapist.created_at || '—' }}</Typography>
         </div>
         <div>
           <Typography variant="label" color="text-grey-500">Diperbarui</Typography>
-          <Typography variant="b2">{{ therapist.updated_at }}</Typography>
+          <Typography variant="b2">{{ therapist.updated_at || '—' }}</Typography>
         </div>
       </div>
     </div>

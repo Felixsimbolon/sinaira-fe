@@ -8,7 +8,12 @@ export function getTherapists() {
 export function createTherapist(payload: {
   name: string
   email: string
-  license_number: string
+  license_number?: string
+  specialization?: string
+  years_experience?: number
+  consultation_rate?: number
+  is_active?: boolean
+  bio?: string
 }) {
   return apiClient.post<Therapist>('/api/therapists/', payload)
 }
@@ -23,6 +28,11 @@ export function updateTherapist(
     name: string
     email: string
     license_number: string
+    specialization: string
+    years_experience: number
+    consultation_rate: number
+    is_active: boolean
+    bio: string
   }>,
 ) {
   return apiClient.put<Therapist>(`/api/therapists/${id}/`, payload)

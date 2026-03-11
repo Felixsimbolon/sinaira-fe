@@ -38,11 +38,16 @@ async function handleSubmit(data: {
       role: 'THERAPIST',
     })
 
-    // 2. Buat profil therapist di backend (saat ini hanya core fields yang dipakai)
+    // 2. Buat profil therapist di backend dengan semua field form
     await createTherapist({
       name: data.name,
       email: data.email,
-      license_number: data.license_number,
+      license_number: data.license_number || undefined,
+      specialization: data.specialization || undefined,
+      years_experience: data.years_experience,
+      consultation_rate: data.consultation_rate,
+      is_active: data.is_active,
+      bio: data.bio || undefined,
     })
     router.push('/admin/therapists')
   } catch (err) {

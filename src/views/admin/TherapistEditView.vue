@@ -50,6 +50,11 @@ async function handleSubmit(payload: {
       name: payload.name,
       email: payload.email,
       license_number: payload.license_number,
+      specialization: payload.specialization,
+      years_experience: payload.years_experience,
+      consultation_rate: payload.consultation_rate,
+      is_active: payload.is_active,
+      bio: payload.bio,
     })
     router.push({ name: 'admin-therapists' })
   } catch (err) {
@@ -96,7 +101,12 @@ function handleCancel() {
         :initial="{
           name: therapist.name,
           email: therapist.email,
-          license_number: therapist.license_number,
+          license_number: therapist.license_number ?? '',
+          specialization: therapist.specialization ?? '',
+          years_experience: therapist.years_experience ?? 0,
+          consultation_rate: therapist.consultation_rate ?? 0,
+          is_active: therapist.is_active ?? true,
+          bio: therapist.bio ?? '',
         }"
         :is-loading="isSubmitting"
         :server-errors="serverErrors"
