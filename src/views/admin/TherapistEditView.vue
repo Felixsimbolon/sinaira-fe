@@ -99,6 +99,7 @@ function handleCancel() {
       <TherapistForm
         mode="edit"
         :initial="{
+          username: therapist.username ?? '',
           name: therapist.name,
           email: therapist.email,
           license_number: therapist.license_number ?? '',

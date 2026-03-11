@@ -71,6 +71,10 @@ function goEdit() {
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
+          <Typography variant="label" color="text-grey-500">Username</Typography>
+          <Typography variant="b2">{{ therapist.username || '—' }}</Typography>
+        </div>
+        <div>
           <Typography variant="label" color="text-grey-500">Email</Typography>
           <Typography variant="b2">{{ therapist.email }}</Typography>
         </div>

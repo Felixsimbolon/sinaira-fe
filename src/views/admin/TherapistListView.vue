@@ -40,8 +40,11 @@ onMounted(async () => {
 const filteredTherapists = computed(() => {
   if (!searchQuery.value) return therapists.value
   const q = searchQuery.value.toLowerCase()
-  return therapists.value.filter((t) =>
-    t.name.toLowerCase().includes(q) || t.email.toLowerCase().includes(q),
+  return therapists.value.filter(
+    (t) =>
+      t.name.toLowerCase().includes(q) ||
+      t.email.toLowerCase().includes(q) ||
+      (t.username && t.username.toLowerCase().includes(q)),
   )
 })
 
@@ -86,7 +89,7 @@ async function handleDelete(id: number) {
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <Input
         v-model="searchQuery"
-        placeholder="Cari berdasarkan nama atau email..."
+        placeholder="Cari berdasarkan nama, username, atau email..."
         class="max-w-md"
       />
       <!-- Placeholder for specialization filter -->
@@ -117,6 +120,7 @@ async function handleDelete(id: number) {
         <TableHeader>
           <TableRow>
             <TableHead>Nama Lengkap</TableHead>
+            <TableHead>Username</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Nomor Lisensi</TableHead>
             <TableHead class="w-32 text-right">Aksi</TableHead>
@@ -132,10 +136,13 @@ async function handleDelete(id: number) {
                 {{ t.name }}
               </TableCell>
               <TableCell>
+                {{ t.username || '—' }}
+              </TableCell>
+              <TableCell>
                 {{ t.email }}
               </TableCell>
               <TableCell>
-                {{ t.license_number }}
+                {{ t.license_number || '—' }}
               </TableCell>
               <TableCell class="flex items-center justify-end gap-1">
                 <Button
@@ -165,7 +172,7 @@ async function handleDelete(id: number) {
               </TableCell>
             </TableRow>
           </template>
-          <TableEmpty v-else :colspan="4">
+          <TableEmpty v-else :colspan="5">
             <Typography variant="b3" color="text-grey-400">
               Tidak ada terapis ditemukan.
             </Typography>

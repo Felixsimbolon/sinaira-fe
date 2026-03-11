@@ -40,6 +40,7 @@ async function handleSubmit(data: {
 
     // 2. Buat profil therapist di backend dengan semua field form
     await createTherapist({
+      username: data.username,
       name: data.name,
       email: data.email,
       license_number: data.license_number || undefined,

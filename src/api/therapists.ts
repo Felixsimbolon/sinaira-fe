@@ -6,6 +6,7 @@ export function getTherapists() {
 }
 
 export function createTherapist(payload: {
+  username?: string
   name: string
   email: string
   license_number?: string
@@ -25,6 +26,7 @@ export function getTherapistById(id: number) {
 export function updateTherapist(
   id: number,
   payload: Partial<{
+    username: string
     name: string
     email: string
     license_number: string

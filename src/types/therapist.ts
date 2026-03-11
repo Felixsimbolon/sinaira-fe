@@ -1,5 +1,6 @@
 export interface Therapist {
   id: number
+  username: string
   name: string
   email: string
   license_number: string
