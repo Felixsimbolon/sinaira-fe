@@ -12,12 +12,56 @@ const router = createRouter({
     {
       path: '/about',
       name: 'about',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
       component: () => import('../views/AboutView.vue'),
     },
+
+    // ── Admin: login (public) ──────────────────────────────────────
+    {
+      path: '/admin/login',
+      name: 'admin-login',
+      component: () => import('../views/admin/LoginView.vue'),
+    },
+
+    // ── Admin: protected pages (with sidebar layout) ───────────────
+    {
+      path: '/admin',
+      component: () => import('../layouts/AdminLayout.vue'),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'admin-dashboard',
+          component: () => import('../views/admin/DashboardView.vue'),
+        },
+        {
+          path: 'accounts',
+          name: 'admin-accounts',
+          component: () => import('../views/admin/AccountListView.vue'),
+        },
+        {
+          path: 'accounts/create',
+          name: 'admin-accounts-create',
+          component: () => import('../views/admin/AccountCreateView.vue'),
+        },
+        {
+          path: 'accounts/:id/edit',
+          name: 'admin-accounts-edit',
+          component: () => import('../views/admin/AccountEditView.vue'),
+        },
+      ],
+    },
   ],
+})
+
+// ── Navigation guard: protect /admin/* routes ──────────────────────────
+router.beforeEach((to) => {
+  const isAuthenticated = !!localStorage.getItem('access_token')
+
+  // If the route requires auth and user is not authenticated,
+  // redirect to the admin login page.
+  if (to.meta.requiresAuth && !isAuthenticated) {
+    return { name: 'admin-login' }
+  }
 })
 
 export default router
