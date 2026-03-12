@@ -18,6 +18,7 @@ const currentStep = ref<1 | 2 | 3>(1)
 const isLoading = ref(false)
 const isCheckingPhone = ref(false)
 const errorMessage = ref('')
+const phoneCheckNotice = ref('')
 const successSummary = ref<{
   bookingId: string
   nama: string
@@ -57,8 +58,48 @@ function openWhatsappTemplate() {
   window.location.href = whatsappTemplateUrl.value
 }
 
+function isValidTimeFormat(value: string) {
+  if (!/^\d{2}:\d{2}$/.test(value)) return false
+  const parts = value.split(':')
+  if (parts.length !== 2) return false
+  const hour = Number(parts[0])
+  const minute = Number(parts[1])
+  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
+}
+
+function extractApiErrorMessage(apiError: any): string | null {
+  if (!apiError) return null
+
+  if (typeof apiError === 'string') {
+    return apiError
+  }
+
+  if (typeof apiError.detail === 'string') {
+    return apiError.detail
+  }
+
+  if (typeof apiError.error === 'string') {
+    return apiError.error
+  }
+
+  const firstField = Object.keys(apiError)[0]
+  if (!firstField) return null
+
+  const firstValue = apiError[firstField]
+  if (Array.isArray(firstValue) && typeof firstValue[0] === 'string') {
+    return firstValue[0]
+  }
+
+  if (typeof firstValue === 'string') {
+    return firstValue
+  }
+
+  return null
+}
+
 async function continueToFormStepTwo() {
   errorMessage.value = ''
+  phoneCheckNotice.value = ''
   const sanitizedPhone = form.no_hp.trim()
 
   if (!sanitizedPhone) {
@@ -79,10 +120,14 @@ async function continueToFormStepTwo() {
     hasAvailableVoucher.value = data.has_bookings
     if (!data.has_bookings) {
       form.voucher_code = ''
+      phoneCheckNotice.value = 'Nomor HP ini belum punya riwayat booking, jadi voucher belum tersedia.'
     }
     currentStep.value = 2
   } catch {
-    errorMessage.value = 'Gagal memverifikasi nomor HP.'
+    hasAvailableVoucher.value = false
+    form.voucher_code = ''
+    phoneCheckNotice.value = ''
+    currentStep.value = 2
   } finally {
     isCheckingPhone.value = false
   }
@@ -104,6 +149,12 @@ function redirectToConfirmationWhatsapp() {
 async function submitBooking() {
   errorMessage.value = ''
   successSummary.value = null
+
+  if (!isValidTimeFormat(form.jam_treatment)) {
+    errorMessage.value = 'Jam treatment harus format HH:MM (contoh 14:30).'
+    return
+  }
+
   isLoading.value = true
 
   try {
@@ -120,13 +171,7 @@ async function submitBooking() {
     redirectToConfirmationWhatsapp()
   } catch (error: any) {
     const apiError = error?.response?.data
-    if (typeof apiError === 'object') {
-      const firstField = Object.keys(apiError)[0]
-      const firstMessage = firstField ? apiError[firstField]?.[0] : undefined
-      errorMessage.value = firstMessage ?? 'Gagal membuat booking.'
-    } else {
-      errorMessage.value = 'Gagal membuat booking.'
-    }
+    errorMessage.value = extractApiErrorMessage(apiError) ?? 'Gagal membuat booking.'
   } finally {
     isLoading.value = false
   }
@@ -268,6 +313,10 @@ async function submitBooking() {
           Nomor HP customer: <strong>{{ form.no_hp }}</strong>
         </div>
 
+        <div v-if="phoneCheckNotice" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          {{ phoneCheckNotice }}
+        </div>
+
         <div class="grid gap-5 md:grid-cols-2">
           <div class="grid gap-2">
             <Typography variant="label">Nama <span class="text-red-500">*</span></Typography>
@@ -292,7 +341,7 @@ async function submitBooking() {
           </div>
           <div class="grid gap-2">
             <Typography variant="label">Jam Treatment <span class="text-red-500">*</span></Typography>
-            <Input v-model="form.jam_treatment" type="time" required class="h-11" />
+            <Input v-model="form.jam_treatment" type="text" inputmode="numeric" placeholder="HH:MM (contoh 14:30)" required class="h-11" />
           </div>
         </div>
 
