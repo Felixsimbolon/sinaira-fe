@@ -44,3 +44,27 @@ export function getAdminBookings(params: BookingQueryParams = {}) {
 export function getAdminBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/admin/bookings/${bookingId}/`)
 }
+
+export interface ParseWhatsappResponse {
+  nama: string
+  alamat: string
+  kota: string
+  no_hp: string
+  tgl_treatment: string
+  jam_treatment: string
+  perawatan_pilihan: string
+  aromatherapy_oil: string
+  kondisi_khusus: string
+  tahu_dari: string
+}
+
+export function parseWhatsappMessage(message: string) {
+  return apiClient.post<ParseWhatsappResponse>('/api/bookings/parse-whatsapp/', { message })
+}
+
+export function adminCreateBooking(payload: BookingCreatePayload) {
+  const token = localStorage.getItem('access_token')
+  return apiClient.post<BookingCreateResponse>('/api/bookings/', payload, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}

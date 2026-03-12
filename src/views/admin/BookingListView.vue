@@ -15,11 +15,13 @@ import {
 } from '@/components/ui/table'
 import { getAdminBookings } from '@/api/booking'
 import type { BookingListItem } from '@/types/booking'
+import BookingFormModal from '@/components/booking/BookingFormModal.vue'
 
 const router = useRouter()
 const isLoading = ref(false)
 const errorMessage = ref('')
 const bookings = ref<BookingListItem[]>([])
+const showModal = ref(false)
 
 const filters = reactive({
   search: '',
@@ -82,6 +84,12 @@ onMounted(fetchBookings)
       <Input v-model="filters.tgl_treatment" type="date" />
       <Button @click="fetchBookings">Terapkan</Button>
     </div>
+
+    <div class="flex justify-end">
+      <Button @click="showModal = true">Add Booking</Button>
+    </div>
+
+    <BookingFormModal v-model:open="showModal" @created="fetchBookings" />
 
     <div v-if="isLoading" class="py-12 text-center">
       <Typography variant="b1" color="text-grey-400">Memuat data booking...</Typography>
