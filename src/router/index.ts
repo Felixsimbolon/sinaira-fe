@@ -15,6 +15,11 @@ const router = createRouter({
       name: 'about',
       component: () => import('../views/AboutView.vue'),
     },
+    {
+      path: '/booking',
+      name: 'booking-create',
+      component: () => import('../views/booking/BookingCreateView.vue'),
+    },
 
     // ── Admin: login (public) ──────────────────────────────────────
     {
@@ -81,6 +86,16 @@ const router = createRouter({
           path: 'my-sessions',
           name: 'admin-my-sessions',
           component: () => import('../views/admin/DashboardView.vue'),
+        },
+        {
+          path: 'bookings',
+          name: 'admin-bookings',
+          component: () => import('../views/admin/BookingListView.vue'),
+        },
+        {
+          path: 'bookings/:bookingId',
+          name: 'admin-bookings-detail',
+          component: () => import('../views/admin/BookingDetailView.vue'),
         },
       ],
     },
