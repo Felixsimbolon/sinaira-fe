@@ -1,5 +1,10 @@
 import apiClient from './client'
-import type { BookingCreatePayload, BookingDetail, BookingListItem } from '@/types/booking'
+import type {
+  BookingCreatePayload,
+  BookingDetail,
+  BookingListItem,
+  PhoneBookingCheck,
+} from '@/types/booking'
 
 interface BookingCreateResponse {
   message: string
@@ -24,6 +29,12 @@ export interface BookingQueryParams {
 
 export function createBooking(payload: BookingCreatePayload) {
   return apiClient.post<BookingCreateResponse>('/api/bookings/', payload)
+}
+
+export function checkPhoneBooking(noHp: string) {
+  return apiClient.get<PhoneBookingCheck>('/api/bookings/check-phone/', {
+    params: { no_hp: noHp },
+  })
 }
 
 export function getAdminBookings(params: BookingQueryParams = {}) {

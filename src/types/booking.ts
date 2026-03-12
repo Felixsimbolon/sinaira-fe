@@ -11,6 +11,14 @@ export interface BookingCreatePayload {
   aromatherapy_oil: 'JASMINE' | 'LAVENDER' | 'ROSE' | 'SANDALWOOD'
   kondisi_khusus?: string
   tahu_dari?: string
+  notes?: string
+  voucher_code?: string
+}
+
+export interface PhoneBookingCheck {
+  no_hp: string
+  has_bookings: boolean
+  bookings_count: number
 }
 
 export interface BookingListItem {
@@ -43,6 +51,7 @@ export interface BookingDetail {
   status: BookingStatus
   therapist: TherapistInfo | null
   notes: string
+  voucher_code?: string
   created_at: string
   updated_at: string
 }

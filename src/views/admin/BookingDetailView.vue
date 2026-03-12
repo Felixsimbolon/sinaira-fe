@@ -74,6 +74,7 @@ onMounted(fetchDetail)
         <strong>Therapist:</strong>
         {{ booking.therapist ? `${booking.therapist.name} (${booking.therapist.username})` : '-' }}
       </div>
+      <div><strong>Voucher:</strong> {{ booking.voucher_code || '-' }}</div>
       <div class="md:col-span-2"><strong>Notes:</strong> {{ booking.notes || '-' }}</div>
     </div>
   </div>
