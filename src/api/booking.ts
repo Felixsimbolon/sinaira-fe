@@ -64,6 +64,10 @@ export function getAdminBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/admin/bookings/${bookingId}/`)
 }
 
+export function updateAdminBookingFull(bookingId: string, payload: BookingCreatePayload) {
+  return apiClient.put<BookingDetail>(`/api/admin/bookings/${bookingId}/`, payload)
+}
+
 export interface ParseWhatsappResponse {
   nama: string
   alamat: string
