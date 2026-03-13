@@ -3,13 +3,32 @@ import type {
   BookingCreatePayload,
   BookingDetail,
   BookingListItem,
+  BookingStatus,
   PhoneBookingCheck,
+  TherapistInfo,
 } from '@/types/booking'
 
 interface BookingCreateResponse {
   message: string
   data: {
     booking_id: string
+  }
+}
+
+interface BookingStatusUpdateResponse {
+  message: string
+  data: {
+    booking_id: string
+    status: BookingStatus
+  }
+}
+
+interface AssignTherapistResponse {
+  message: string
+  data: {
+    booking_id: string
+    status: BookingStatus
+    therapist: TherapistInfo
   }
 }
 
@@ -66,5 +85,23 @@ export function adminCreateBooking(payload: BookingCreatePayload) {
   const token = localStorage.getItem('access_token')
   return apiClient.post<BookingCreateResponse>('/api/bookings/', payload, {
     headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export function updateAdminBookingStatus(bookingId: string, status: BookingStatus) {
+  return apiClient.patch<BookingStatusUpdateResponse>(`/api/admin/bookings/${bookingId}/status/`, {
+    status,
+  })
+}
+
+export function assignTherapistToBooking(bookingId: string, therapistId: number) {
+  return apiClient.patch<AssignTherapistResponse>(`/api/admin/bookings/${bookingId}/assign-therapist/`, {
+    therapist_id: therapistId,
+  })
+}
+
+export function updateTherapistBookingStatus(bookingId: string, status: 'CHECKED_IN' | 'CHECKED_OUT') {
+  return apiClient.patch<BookingStatusUpdateResponse>(`/api/therapist/bookings/${bookingId}/status/`, {
+    status,
   })
 }

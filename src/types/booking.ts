@@ -1,4 +1,11 @@
-export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+export type BookingStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'ASSIGNED'
+  | 'CHECKED_IN'
+  | 'CHECKED_OUT'
+  | 'CANCELLED'
+  | 'COMPLETED'
 
 export interface BookingCreatePayload {
   nama: string
@@ -28,6 +35,7 @@ export interface BookingListItem {
   jadwal: string
   perawatan_pilihan: string
   status: BookingStatus
+  therapist?: TherapistInfo | null
 }
 
 export interface TherapistInfo {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
@@ -13,15 +13,29 @@ import {
   TableRow,
   TableEmpty,
 } from '@/components/ui/table'
-import { getAdminBookings } from '@/api/booking'
-import type { BookingListItem } from '@/types/booking'
+import {
+  getAdminBookings,
+  updateAdminBookingStatus,
+} from '@/api/booking'
+import { useAuthStore } from '@/stores/auth'
+import { extractApiErrorMessage } from '@/lib/apiError'
+import { getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
+import type { BookingListItem, BookingStatus } from '@/types/booking'
 import BookingFormModal from '@/components/booking/BookingFormModal.vue'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const isLoading = ref(false)
 const errorMessage = ref('')
 const bookings = ref<BookingListItem[]>([])
 const showModal = ref(false)
+const actionErrorMessage = ref('')
+const actionSuccessMessage = ref('')
+
+const selectedStatusByBookingId = reactive<Record<string, BookingStatus | ''>>({})
+const updatingStatusByBookingId = reactive<Record<string, boolean>>({})
+
+const currentRole = computed(() => authStore.currentRole)
 
 const filters = reactive({
   search: '',
@@ -53,6 +67,36 @@ async function fetchBookings() {
   }
 }
 
+function getStatusOptions(currentStatus: BookingStatus, hasAssignedTherapist = false) {
+  if (!isAdminLikeRole(currentRole.value)) return []
+  return getAllowedStatusTransitions(currentRole.value, currentStatus, { hasAssignedTherapist })
+}
+
+function formatStatusLabel(status: BookingStatus) {
+  return status.replace(/_/g, ' ')
+}
+
+async function handleQuickStatusUpdate(booking: BookingListItem) {
+  const nextStatus = selectedStatusByBookingId[booking.booking_id]
+  if (!nextStatus) return
+
+  actionErrorMessage.value = ''
+  actionSuccessMessage.value = ''
+  updatingStatusByBookingId[booking.booking_id] = true
+
+  try {
+    const { data } = await updateAdminBookingStatus(booking.booking_id, nextStatus)
+    booking.status = data.data.status
+    actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
+
+    selectedStatusByBookingId[booking.booking_id] = ''
+  } catch (error: any) {
+    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal memperbarui status booking.')
+  } finally {
+    updatingStatusByBookingId[booking.booking_id] = false
+  }
+}
+
 function goToDetail(bookingId: string) {
   router.push(`/admin/bookings/${bookingId}`)
 }
@@ -78,6 +122,9 @@ onMounted(fetchBookings)
         <option value="">Semua Status</option>
         <option value="PENDING">Pending</option>
         <option value="CONFIRMED">Confirmed</option>
+        <option value="ASSIGNED">Assigned</option>
+        <option value="CHECKED_IN">Checked In</option>
+        <option value="CHECKED_OUT">Checked Out</option>
         <option value="CANCELLED">Cancelled</option>
         <option value="COMPLETED">Completed</option>
       </select>
@@ -90,6 +137,20 @@ onMounted(fetchBookings)
     </div>
 
     <BookingFormModal v-model:open="showModal" @created="fetchBookings" />
+
+    <div
+      v-if="actionSuccessMessage"
+      class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
+    >
+      {{ actionSuccessMessage }}
+    </div>
+
+    <div
+      v-if="actionErrorMessage"
+      class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    >
+      {{ actionErrorMessage }}
+    </div>
 
     <div v-if="isLoading" class="py-12 text-center">
       <Typography variant="b1" color="text-grey-400">Memuat data booking...</Typography>
@@ -108,6 +169,7 @@ onMounted(fetchBookings)
             <TableHead>Jadwal</TableHead>
             <TableHead>Layanan</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Update Status</TableHead>
             <TableHead>Aksi</TableHead>
           </TableRow>
         </TableHeader>
@@ -121,11 +183,36 @@ onMounted(fetchBookings)
               <TableCell>{{ booking.perawatan_pilihan }}</TableCell>
               <TableCell>{{ booking.status }}</TableCell>
               <TableCell>
+                <div v-if="getStatusOptions(booking.status, Boolean(booking.therapist)).length" class="flex items-center gap-2">
+                  <select
+                    v-model="selectedStatusByBookingId[booking.booking_id]"
+                    class="h-8 rounded-md border border-input bg-transparent px-2 text-xs outline-none"
+                  >
+                    <option value="">Pilih</option>
+                    <option
+                      v-for="status in getStatusOptions(booking.status, Boolean(booking.therapist))"
+                      :key="status"
+                      :value="status"
+                    >
+                      {{ formatStatusLabel(status) }}
+                    </option>
+                  </select>
+                  <Button
+                    size="sm"
+                    :disabled="!selectedStatusByBookingId[booking.booking_id] || updatingStatusByBookingId[booking.booking_id]"
+                    @click="handleQuickStatusUpdate(booking)"
+                  >
+                    {{ updatingStatusByBookingId[booking.booking_id] ? '...' : 'Simpan' }}
+                  </Button>
+                </div>
+                <span v-else class="text-xs text-grey-400">-</span>
+              </TableCell>
+              <TableCell>
                 <Button size="sm" variant="outline" @click="goToDetail(booking.booking_id)">Detail</Button>
               </TableCell>
             </TableRow>
           </template>
-          <TableEmpty v-else :colspan="6">Belum ada data booking.</TableEmpty>
+          <TableEmpty v-else :colspan="7">Belum ada data booking.</TableEmpty>
         </TableBody>
       </Table>
     </div>
