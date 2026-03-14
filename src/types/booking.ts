@@ -28,6 +28,7 @@ export interface BookingListItem {
   jadwal: string
   perawatan_pilihan: string
   status: BookingStatus
+  has_review: boolean
 }
 
 export interface TherapistInfo {

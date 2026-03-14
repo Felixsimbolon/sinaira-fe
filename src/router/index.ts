@@ -20,6 +20,11 @@ const router = createRouter({
       name: 'booking-create',
       component: () => import('../views/booking/BookingCreateView.vue'),
     },
+    {
+      path: '/review/create',
+      name: 'review-create',
+      component: () => import('../views/review/ReviewCreateView.vue'),
+    },
 
     // ── Admin: login (public) ──────────────────────────────────────
     {

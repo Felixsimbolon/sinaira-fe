@@ -18,6 +18,17 @@ interface AdminBookingListResponse {
   results: BookingListItem[]
 }
 
+export interface AdminBookingReviewLinkResponse {
+  booking_id: string
+  customer_name: string
+  customer_phone: string
+  therapist_name: string
+  status: string
+  has_review: boolean
+  review_token: string
+  review_url: string
+}
+
 export interface BookingQueryParams {
   search?: string
   status?: string
@@ -43,4 +54,8 @@ export function getAdminBookings(params: BookingQueryParams = {}) {
 
 export function getAdminBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/admin/bookings/${bookingId}/`)
+}
+
+export function generateAdminBookingReviewLink(bookingId: string) {
+  return apiClient.post<AdminBookingReviewLinkResponse>(`/api/admin/bookings/${bookingId}/review-link/`)
 }
