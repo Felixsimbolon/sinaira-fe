@@ -13,11 +13,22 @@ const router = useRouter()
 const isLoading = ref(false)
 const serverErrors = ref<Record<string, string[]>>({})
 
+function toOptionalNumber(value: number | string) {
+  if (value === '' || value === null || value === undefined) return undefined
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 async function handleSubmit(data: {
   name: string
   username: string
   email: string
   password: string
+  kelurahan: string
+  kecamatan: string
+  kota: string
+  latitude: number | string
+  longitude: number | string
   license_number: string
   specialization: string
   years_experience: number
@@ -43,6 +54,11 @@ async function handleSubmit(data: {
       username: data.username,
       name: data.name,
       email: data.email,
+      kelurahan: data.kelurahan || undefined,
+      kecamatan: data.kecamatan || undefined,
+      kota: data.kota || undefined,
+      latitude: toOptionalNumber(data.latitude),
+      longitude: toOptionalNumber(data.longitude),
       license_number: data.license_number || undefined,
       specialization: data.specialization || undefined,
       years_experience: data.years_experience,

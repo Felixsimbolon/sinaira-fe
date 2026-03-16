@@ -9,6 +9,11 @@ export function createTherapist(payload: {
   username?: string
   name: string
   email: string
+  kelurahan?: string
+  kecamatan?: string
+  kota?: string
+  latitude?: number | string
+  longitude?: number | string
   license_number?: string
   specialization?: string
   years_experience?: number
@@ -29,6 +34,11 @@ export function updateTherapist(
     username: string
     name: string
     email: string
+    kelurahan: string
+    kecamatan: string
+    kota: string
+    latitude: number | string
+    longitude: number | string
     license_number: string
     specialization: string
     years_experience: number

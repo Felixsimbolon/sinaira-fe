@@ -12,6 +12,11 @@ const props = defineProps<{
     name: string
     username: string
     email: string
+    kelurahan: string
+    kecamatan: string
+    kota: string
+    latitude: number | string
+    longitude: number | string
     license_number: string
     specialization: string
     years_experience: number
@@ -28,6 +33,11 @@ const emit = defineEmits<{
     username: string
     email: string
     password: string
+    kelurahan: string
+    kecamatan: string
+    kota: string
+    latitude: number | string
+    longitude: number | string
     // therapist profile fields
     license_number: string
     specialization: string
@@ -45,6 +55,11 @@ const form = ref({
   username: '',
   email: '',
   password: '',
+  kelurahan: '',
+  kecamatan: '',
+  kota: '',
+  latitude: '',
+  longitude: '',
   // therapist fields
   license_number: '',
   specialization: '',
@@ -73,6 +88,8 @@ watch(
     form.value = {
       ...form.value,
       ...val,
+      latitude: val.latitude != null ? String(val.latitude) : form.value.latitude,
+      longitude: val.longitude != null ? String(val.longitude) : form.value.longitude,
       years_experience: (val.years_experience ?? form.value.years_experience) as number | '',
       consultation_rate: (val.consultation_rate ?? form.value.consultation_rate) as number | '',
       is_active: val.is_active ?? form.value.is_active,
@@ -167,6 +184,11 @@ function handleSubmit() {
     username: form.value.username.trim(),
     email: form.value.email.trim(),
     password: form.value.password,
+    kelurahan: form.value.kelurahan.trim(),
+    kecamatan: form.value.kecamatan.trim(),
+    kota: form.value.kota.trim(),
+    latitude: form.value.latitude,
+    longitude: form.value.longitude,
     license_number: form.value.license_number.trim(),
     specialization: form.value.specialization.trim(),
     years_experience: Number(form.value.years_experience),
@@ -256,6 +278,70 @@ function handleSubmit() {
 
     <!-- Main form grid: therapist-specific fields -->
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2 mt-2">
+
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="kota">
+          Kota
+        </Typography>
+        <Input
+          id="kota"
+          v-model="form.kota"
+          placeholder="contoh: Jakarta Selatan"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="kecamatan">
+          Kecamatan
+        </Typography>
+        <Input
+          id="kecamatan"
+          v-model="form.kecamatan"
+          placeholder="contoh: Kebayoran Baru"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="kelurahan">
+          Kelurahan
+        </Typography>
+        <Input
+          id="kelurahan"
+          v-model="form.kelurahan"
+          placeholder="contoh: Senayan"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="latitude">
+          Latitude
+        </Typography>
+        <Input
+          id="latitude"
+          v-model="form.latitude"
+          type="number"
+          step="any"
+          placeholder="contoh: -6.2"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="longitude">
+          Longitude
+        </Typography>
+        <Input
+          id="longitude"
+          v-model="form.longitude"
+          type="number"
+          step="any"
+          placeholder="contoh: 106.8"
+          :disabled="isLoading"
+        />
+      </div>
 
       <!-- Spesialisasi -->
       <div class="flex flex-col gap-1.5">

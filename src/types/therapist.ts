@@ -3,6 +3,11 @@ export interface Therapist {
   username: string
   name: string
   email: string
+  kelurahan?: string
+  kecamatan?: string
+  kota?: string
+  latitude?: number | string | null
+  longitude?: number | string | null
   license_number: string
   specialization: string
   years_experience: number

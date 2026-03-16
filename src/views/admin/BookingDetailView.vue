@@ -5,18 +5,26 @@ import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   assignTherapistToBooking,
+  geocodeBookingAddress,
   getAdminBookingDetail,
+  getTherapistsByDistance,
   updateAdminBookingFull,
   updateAdminBookingStatus,
   updateTherapistBookingStatus,
 } from '@/api/booking'
-import { getTherapists } from '@/api/therapists'
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import { canAssignTherapist, getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
-import type { BookingCreatePayload, BookingDetail, BookingStatus } from '@/types/booking'
-import type { Therapist } from '@/types/therapist'
+import type { BookingCreatePayload, BookingDetail, BookingStatus, TherapistDistanceItem } from '@/types/booking'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,15 +39,22 @@ const actionSuccessMessage = ref('')
 const statusToUpdate = ref<BookingStatus | ''>('')
 const isUpdatingStatus = ref(false)
 
-const therapists = ref<Therapist[]>([])
+const nearbyTherapists = ref<TherapistDistanceItem[]>([])
+const isLoadingNearbyTherapists = ref(false)
+const isAssignModalOpen = ref(false)
 const therapistIdToAssign = ref('')
 const isAssigningTherapist = ref(false)
 
 const isSavingFullUpdate = ref(false)
+const isGeocoding = ref(false)
 const fullUpdateForm = reactive<BookingCreatePayload>({
   nama: '',
   alamat: '',
+  kelurahan: '',
+  kecamatan: '',
   kota: '',
+  latitude: '',
+  longitude: '',
   no_hp: '',
   tgl_treatment: '',
   jam_treatment: '',
@@ -87,7 +102,11 @@ function resetActionMessages() {
 function syncFullUpdateForm(detail: BookingDetail) {
   fullUpdateForm.nama = detail.nama
   fullUpdateForm.alamat = detail.alamat
+  fullUpdateForm.kelurahan = detail.kelurahan || ''
+  fullUpdateForm.kecamatan = detail.kecamatan || ''
   fullUpdateForm.kota = detail.kota
+  fullUpdateForm.latitude = detail.latitude ?? ''
+  fullUpdateForm.longitude = detail.longitude ?? ''
   fullUpdateForm.no_hp = detail.no_hp
   fullUpdateForm.tgl_treatment = detail.tgl_treatment
   fullUpdateForm.jam_treatment = detail.jam_treatment
@@ -97,6 +116,39 @@ function syncFullUpdateForm(detail: BookingDetail) {
   fullUpdateForm.tahu_dari = detail.tahu_dari || ''
   fullUpdateForm.notes = detail.notes || ''
   fullUpdateForm.voucher_code = detail.voucher_code || ''
+}
+
+function normalizeLatLng(value: number | string | undefined) {
+  if (value === '' || value === undefined) return undefined
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+async function handleGeocode() {
+  if (!canFullEditBooking.value) return
+
+  resetActionMessages()
+
+  if (!fullUpdateForm.alamat.trim() || !fullUpdateForm.kota?.trim()) {
+    actionErrorMessage.value = 'Alamat dan kota wajib diisi sebelum cari koordinat.'
+    return
+  }
+
+  isGeocoding.value = true
+  try {
+    const { data } = await geocodeBookingAddress({
+      alamat: fullUpdateForm.alamat,
+      kelurahan: fullUpdateForm.kelurahan,
+      kecamatan: fullUpdateForm.kecamatan,
+      kota: fullUpdateForm.kota,
+    })
+    fullUpdateForm.latitude = data.data.latitude
+    fullUpdateForm.longitude = data.data.longitude
+  } catch (error: any) {
+    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal mencari koordinat alamat.')
+  } finally {
+    isGeocoding.value = false
+  }
 }
 
 async function fetchDetail() {
@@ -130,7 +182,11 @@ async function handleFullUpdateBooking() {
 
   try {
     const bookingId = booking.value.booking_id
-    await updateAdminBookingFull(bookingId, { ...fullUpdateForm })
+    await updateAdminBookingFull(bookingId, {
+      ...fullUpdateForm,
+      latitude: normalizeLatLng(fullUpdateForm.latitude),
+      longitude: normalizeLatLng(fullUpdateForm.longitude),
+    })
     await fetchDetail()
     actionSuccessMessage.value = 'Booking berhasil di-update.'
   } catch (error: any) {
@@ -140,14 +196,22 @@ async function handleFullUpdateBooking() {
   }
 }
 
-async function fetchTherapists() {
-  if (!isAdminRole.value) return
+async function openAssignTherapistModal() {
+  if (!booking.value) return
+
+  resetActionMessages()
+  isAssignModalOpen.value = true
+  isLoadingNearbyTherapists.value = true
+  nearbyTherapists.value = []
 
   try {
-    const { data } = await getTherapists()
-    therapists.value = data.filter((therapist) => therapist.is_active)
-  } catch {
-    therapists.value = []
+    const { data } = await getTherapistsByDistance(booking.value.booking_id)
+    nearbyTherapists.value = data.data.results
+    therapistIdToAssign.value = booking.value.therapist?.id ? String(booking.value.therapist.id) : ''
+  } catch (error: any) {
+    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal memuat daftar therapist terdekat.')
+  } finally {
+    isLoadingNearbyTherapists.value = false
   }
 }
 
@@ -196,7 +260,9 @@ async function handleAssignTherapist() {
 
     booking.value.status = data.data.status
     booking.value.therapist = data.data.therapist
+    await fetchDetail()
     actionSuccessMessage.value = data.message || 'Therapist berhasil di-assign.'
+    isAssignModalOpen.value = false
   } catch (error: any) {
     actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal assign therapist ke booking.')
   } finally {
@@ -205,7 +271,7 @@ async function handleAssignTherapist() {
 }
 
 onMounted(async () => {
-  await Promise.all([fetchDetail(), fetchTherapists()])
+  await fetchDetail()
 })
 </script>
 
@@ -263,19 +329,9 @@ onMounted(async () => {
           </Button>
         </div>
 
-        <div v-if="canShowAssignTherapistAction" class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto]">
-          <select
-            v-model="therapistIdToAssign"
-            class="h-10 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none"
-          >
-            <option value="">Pilih therapist</option>
-            <option v-for="therapist in therapists" :key="therapist.id" :value="String(therapist.id)">
-              {{ therapist.name }}
-            </option>
-          </select>
-
-          <Button :disabled="!therapistIdToAssign || isAssigningTherapist" @click="handleAssignTherapist">
-            {{ isAssigningTherapist ? 'Menyimpan...' : assignActionLabel }}
+        <div v-if="canShowAssignTherapistAction" class="flex justify-start">
+          <Button type="button" variant="outline" @click="openAssignTherapistModal">
+            {{ assignActionLabel }}
           </Button>
         </div>
 
@@ -309,6 +365,16 @@ onMounted(async () => {
           <div class="grid gap-2 md:col-span-2">
             <Typography variant="label">Alamat</Typography>
             <Input v-model="fullUpdateForm.alamat" :disabled="!canFullEditBooking" class="h-10" />
+          </div>
+
+          <div class="grid gap-2">
+            <Typography variant="label">Kelurahan</Typography>
+            <Input v-model="fullUpdateForm.kelurahan" :disabled="!canFullEditBooking" class="h-10" />
+          </div>
+
+          <div class="grid gap-2">
+            <Typography variant="label">Kecamatan</Typography>
+            <Input v-model="fullUpdateForm.kecamatan" :disabled="!canFullEditBooking" class="h-10" />
           </div>
 
           <div class="grid gap-2">
@@ -364,9 +430,34 @@ onMounted(async () => {
             <Typography variant="label">Notes</Typography>
             <Input v-model="fullUpdateForm.notes" :disabled="!canFullEditBooking" class="h-10" />
           </div>
+
+          <div class="grid gap-2">
+            <Typography variant="label">Latitude</Typography>
+            <Input
+              v-model="fullUpdateForm.latitude"
+              type="number"
+              step="any"
+              :disabled="!canFullEditBooking"
+              class="h-10"
+            />
+          </div>
+
+          <div class="grid gap-2">
+            <Typography variant="label">Longitude</Typography>
+            <Input
+              v-model="fullUpdateForm.longitude"
+              type="number"
+              step="any"
+              :disabled="!canFullEditBooking"
+              class="h-10"
+            />
+          </div>
         </div>
 
-        <div v-if="canFullEditBooking" class="flex justify-end">
+        <div v-if="canFullEditBooking" class="flex items-center justify-end gap-3">
+          <Button type="button" variant="outline" :disabled="isGeocoding" @click="handleGeocode">
+            {{ isGeocoding ? 'Mencari...' : 'Cari Koordinat' }}
+          </Button>
           <Button :disabled="isSavingFullUpdate" @click="handleFullUpdateBooking">
             {{ isSavingFullUpdate ? 'Menyimpan...' : 'Save Full Update' }}
           </Button>
@@ -379,7 +470,11 @@ onMounted(async () => {
         <div><strong>Nama:</strong> {{ booking.nama }}</div>
         <div><strong>No. HP:</strong> {{ booking.no_hp }}</div>
         <div><strong>Kota:</strong> {{ booking.kota }}</div>
+        <div><strong>Kecamatan:</strong> {{ booking.kecamatan || '-' }}</div>
+        <div><strong>Kelurahan:</strong> {{ booking.kelurahan || '-' }}</div>
         <div><strong>Alamat:</strong> {{ booking.alamat }}</div>
+        <div><strong>Latitude:</strong> {{ booking.latitude ?? '-' }}</div>
+        <div><strong>Longitude:</strong> {{ booking.longitude ?? '-' }}</div>
         <div><strong>Tanggal:</strong> {{ booking.tgl_treatment }}</div>
         <div><strong>Jam:</strong> {{ booking.jam_treatment }}</div>
         <div><strong>Layanan:</strong> {{ booking.perawatan_pilihan }}</div>
@@ -393,6 +488,57 @@ onMounted(async () => {
         <div><strong>Voucher:</strong> {{ booking.voucher_code || '-' }}</div>
         <div class="md:col-span-2"><strong>Notes:</strong> {{ booking.notes || '-' }}</div>
       </div>
+
+      <Dialog :open="isAssignModalOpen" @update:open="isAssignModalOpen = $event">
+        <DialogContent class="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{{ assignActionLabel }}</DialogTitle>
+            <DialogDescription>Pilih therapist berdasarkan jarak terdekat dari lokasi booking.</DialogDescription>
+          </DialogHeader>
+
+          <div class="space-y-3 px-1">
+            <div v-if="isLoadingNearbyTherapists" class="py-6 text-center text-sm text-grey-500">
+              Memuat therapist terdekat...
+            </div>
+
+            <div v-else-if="!nearbyTherapists.length" class="py-6 text-center text-sm text-grey-500">
+              Tidak ada therapist dengan koordinat yang tersedia.
+            </div>
+
+            <div v-else class="max-h-[320px] space-y-2 overflow-y-auto pr-1">
+              <label
+                v-for="therapist in nearbyTherapists"
+                :key="therapist.id"
+                class="flex cursor-pointer items-start justify-between rounded-lg border border-grey-200 p-3 transition hover:border-primary-300"
+              >
+                <div class="space-y-1">
+                  <div class="text-sm font-semibold text-grey-900">{{ therapist.name }}</div>
+                  <div class="text-xs text-grey-600">@{{ therapist.username }}</div>
+                  <div class="text-xs text-grey-500">
+                    {{ therapist.kelurahan || '-' }}, {{ therapist.kecamatan || '-' }}, {{ therapist.kota || '-' }}
+                  </div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <div class="text-xs font-medium text-primary-700">{{ therapist.distance_km.toFixed(2) }} km</div>
+                  <input
+                    v-model="therapistIdToAssign"
+                    type="radio"
+                    :value="String(therapist.id)"
+                    class="h-4 w-4"
+                  >
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" @click="isAssignModalOpen = false">Batal</Button>
+            <Button type="button" :disabled="!therapistIdToAssign || isAssigningTherapist" @click="handleAssignTherapist">
+              {{ isAssigningTherapist ? 'Menyimpan...' : assignActionLabel }}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   </div>
 </template>

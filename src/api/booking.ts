@@ -5,6 +5,7 @@ import type {
   BookingListItem,
   BookingStatus,
   PhoneBookingCheck,
+  TherapistDistanceItem,
   TherapistInfo,
 } from '@/types/booking'
 
@@ -35,6 +36,22 @@ interface AssignTherapistResponse {
 interface AdminBookingListResponse {
   count: number
   results: BookingListItem[]
+}
+
+interface GeocodeBookingResponse {
+  message: string
+  data: {
+    latitude: number
+    longitude: number
+  }
+}
+
+interface TherapistsByDistanceResponse {
+  message: string
+  data: {
+    booking_id: string
+    results: TherapistDistanceItem[]
+  }
 }
 
 export interface BookingQueryParams {
@@ -108,4 +125,17 @@ export function updateTherapistBookingStatus(bookingId: string, status: 'CHECKED
   return apiClient.patch<BookingStatusUpdateResponse>(`/api/therapist/bookings/${bookingId}/status/`, {
     status,
   })
+}
+
+export function geocodeBookingAddress(payload: {
+  alamat: string
+  kelurahan?: string
+  kecamatan?: string
+  kota: string
+}) {
+  return apiClient.post<GeocodeBookingResponse>('/api/admin/bookings/geocode/', payload)
+}
+
+export function getTherapistsByDistance(bookingId: string) {
+  return apiClient.get<TherapistsByDistanceResponse>(`/api/admin/bookings/${bookingId}/therapists-by-distance/`)
 }
