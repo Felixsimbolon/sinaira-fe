@@ -6,6 +6,7 @@ import type { Therapist } from '@/types/therapist'
 import { geocodeTherapistById, getTherapistById } from '@/api/therapists'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
+import TherapistTimetableSection from '@/components/therapists/TherapistTimetableSection.vue'
 import { extractApiErrorMessage } from '@/lib/apiError'
 
 const route = useRoute()
@@ -172,6 +173,8 @@ function goEdit() {
         </div>
       </div>
     </div>
+
+    <TherapistTimetableSection v-if="therapist" :therapist-id="therapist.id" />
   </div>
 </template>
 
