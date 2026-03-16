@@ -242,7 +242,7 @@ function resetOverrideForm() {
 function startEditOverride(item: DateOverrideItem) {
   editingOverrideId.value = item.id
   overrideForm.date = item.date
-  overrideForm.mode = item.is_available ? 'available' : 'off'
+  overrideForm.mode = item.override_type === 'AVAILABLE' ? 'available' : 'off'
   overrideForm.start_time = item.start_time?.slice(0, 5) || ''
   overrideForm.end_time = item.end_time?.slice(0, 5) || ''
   overrideForm.note = item.note || ''
@@ -494,10 +494,10 @@ onMounted(async () => {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <strong>{{ item.date }}</strong>
-              <span class="ml-2 rounded-full px-2 py-0.5 text-xs" :class="item.is_available ? 'bg-primary-100 text-primary-700' : 'bg-red-100 text-red-700'">
-                {{ item.is_available ? 'AVAILABLE' : 'OFF' }}
+              <span class="ml-2 rounded-full px-2 py-0.5 text-xs" :class="item.override_type === 'AVAILABLE' ? 'bg-primary-100 text-primary-700' : 'bg-red-100 text-red-700'">
+                {{ item.override_type === 'AVAILABLE' ? 'AVAILABLE' : 'OFF' }}
               </span>
-              <span v-if="item.is_available" class="ml-2">{{ item.start_time?.slice(0, 5) }} - {{ item.end_time?.slice(0, 5) }}</span>
+              <span v-if="item.override_type === 'AVAILABLE'" class="ml-2">{{ item.start_time?.slice(0, 5) }} - {{ item.end_time?.slice(0, 5) }}</span>
             </div>
             <div class="flex gap-2">
               <Button size="sm" variant="outline" :disabled="!canEditTimetable" @click="startEditOverride(item)">Edit</Button>
