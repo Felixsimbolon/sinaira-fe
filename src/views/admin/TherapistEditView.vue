@@ -41,6 +41,7 @@ async function handleSubmit(payload: {
   username: string
   email: string
   password: string
+  no_hp: string
   kelurahan: string
   kecamatan: string
   kota: string
@@ -60,6 +61,7 @@ async function handleSubmit(payload: {
     await updateTherapist(id, {
       name: payload.name,
       email: payload.email,
+      no_hp: payload.no_hp,
       kelurahan: payload.kelurahan,
       kecamatan: payload.kecamatan,
       kota: payload.kota,
@@ -118,6 +120,7 @@ function handleCancel() {
           username: therapist.username ?? '',
           name: therapist.name,
           email: therapist.email,
+          no_hp: therapist.no_hp ?? '',
           kelurahan: therapist.kelurahan ?? '',
           kecamatan: therapist.kecamatan ?? '',
           kota: therapist.kota ?? '',

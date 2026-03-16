@@ -14,8 +14,9 @@ import {
 } from '@/components/ui/dialog'
 import {
   assignTherapistToBooking,
-  geocodeBookingAddress,
+  geocodeBookingById,
   getAdminBookingDetail,
+  getBookingChangeLogs,
   getTherapistsByDistance,
   updateAdminBookingFull,
   updateAdminBookingStatus,
@@ -24,7 +25,14 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import { canAssignTherapist, getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
-import type { BookingCreatePayload, BookingDetail, BookingStatus, TherapistDistanceItem } from '@/types/booking'
+import { formatChangeDateTime, formatChangeValue } from '@/lib/bookingChangeLogs'
+import type {
+  BookingChangeLogItem,
+  BookingCreatePayload,
+  BookingDetail,
+  BookingStatus,
+  TherapistDistanceItem,
+} from '@/types/booking'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,6 +55,9 @@ const isAssigningTherapist = ref(false)
 
 const isSavingFullUpdate = ref(false)
 const isGeocoding = ref(false)
+const isLoadingChangeLogs = ref(false)
+const changeLogsError = ref('')
+const bookingChangeLogs = ref<BookingChangeLogItem[]>([])
 const fullUpdateForm = reactive<BookingCreatePayload>({
   nama: '',
   alamat: '',
@@ -124,8 +135,29 @@ function normalizeLatLng(value: number | string | undefined) {
   return Number.isFinite(parsed) ? parsed : undefined
 }
 
+async function fetchChangeLogs() {
+  if (!booking.value || !isAdminRole.value) {
+    bookingChangeLogs.value = []
+    changeLogsError.value = ''
+    return
+  }
+
+  isLoadingChangeLogs.value = true
+  changeLogsError.value = ''
+
+  try {
+    const { data } = await getBookingChangeLogs(booking.value.booking_id)
+    bookingChangeLogs.value = data.results || []
+  } catch (error: any) {
+    bookingChangeLogs.value = []
+    changeLogsError.value = extractApiErrorMessage(error, 'Gagal memuat riwayat perubahan booking.')
+  } finally {
+    isLoadingChangeLogs.value = false
+  }
+}
+
 async function handleGeocode() {
-  if (!canFullEditBooking.value) return
+  if (!canFullEditBooking.value || !booking.value) return
 
   resetActionMessages()
 
@@ -136,14 +168,11 @@ async function handleGeocode() {
 
   isGeocoding.value = true
   try {
-    const { data } = await geocodeBookingAddress({
-      alamat: fullUpdateForm.alamat,
-      kelurahan: fullUpdateForm.kelurahan,
-      kecamatan: fullUpdateForm.kecamatan,
-      kota: fullUpdateForm.kota,
-    })
+    const { data } = await geocodeBookingById(booking.value.booking_id)
     fullUpdateForm.latitude = data.data.latitude
     fullUpdateForm.longitude = data.data.longitude
+    await fetchDetail()
+    actionSuccessMessage.value = data.message || 'Koordinat booking berhasil diperbarui.'
   } catch (error: any) {
     actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal mencari koordinat alamat.')
   } finally {
@@ -161,6 +190,7 @@ async function fetchDetail() {
     booking.value = data
     syncFullUpdateForm(data)
     therapistIdToAssign.value = data.therapist?.id ? String(data.therapist.id) : ''
+    await fetchChangeLogs()
   } catch (error: any) {
     if (error?.response?.status === 404) {
       errorMessage.value = 'Booking tidak ditemukan.'
@@ -483,6 +513,51 @@ onMounted(async () => {
         <div><strong>Tahu dari:</strong> {{ booking.tahu_dari || '-' }}</div>
         <div>
           <strong>Therapist:</strong>
+
+      <div v-if="isAdminRole" class="rounded-lg border bg-white p-6 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <Typography variant="h5">Riwayat Perubahan</Typography>
+          <Button variant="outline" size="sm" :disabled="isLoadingChangeLogs" @click="fetchChangeLogs">
+            {{ isLoadingChangeLogs ? 'Memuat...' : 'Muat Ulang' }}
+          </Button>
+        </div>
+
+        <div v-if="isLoadingChangeLogs" class="rounded-lg border border-grey-200 bg-grey-50 px-4 py-3">
+          <Typography variant="b3" color="text-grey-500">Memuat riwayat perubahan...</Typography>
+        </div>
+
+        <div v-else-if="changeLogsError" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 space-y-2">
+          <Typography variant="b3" color="text-red-600">{{ changeLogsError }}</Typography>
+          <Button variant="outline" size="sm" @click="fetchChangeLogs">Coba Lagi</Button>
+        </div>
+
+        <div v-else-if="!bookingChangeLogs.length" class="rounded-lg border border-grey-200 bg-grey-50 px-4 py-3">
+          <Typography variant="b3" color="text-grey-500">Belum ada riwayat perubahan.</Typography>
+        </div>
+
+        <div v-else class="overflow-x-auto rounded-lg border border-grey-200">
+          <table class="min-w-full divide-y divide-grey-200 text-sm">
+            <thead class="bg-grey-50">
+              <tr>
+                <th class="px-3 py-2 text-left font-medium text-grey-600">Waktu</th>
+                <th class="px-3 py-2 text-left font-medium text-grey-600">Field</th>
+                <th class="px-3 py-2 text-left font-medium text-grey-600">Nilai Lama</th>
+                <th class="px-3 py-2 text-left font-medium text-grey-600">Nilai Baru</th>
+                <th class="px-3 py-2 text-left font-medium text-grey-600">Diubah Oleh</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-grey-100 bg-white">
+              <tr v-for="item in bookingChangeLogs" :key="item.id">
+                <td class="px-3 py-2">{{ formatChangeDateTime(item.changed_at) }}</td>
+                <td class="px-3 py-2">{{ item.field_name }}</td>
+                <td class="px-3 py-2">{{ formatChangeValue(item.old_value) }}</td>
+                <td class="px-3 py-2">{{ formatChangeValue(item.new_value) }}</td>
+                <td class="px-3 py-2">{{ item.changed_by?.name || item.changed_by?.username || '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
           {{ booking.therapist ? `${booking.therapist.name} (${booking.therapist.username})` : '-' }}
         </div>
         <div><strong>Voucher:</strong> {{ booking.voucher_code || '-' }}</div>

@@ -1,5 +1,6 @@
 import apiClient from './client'
 import type {
+  BookingChangeLogResponse,
   BookingCreatePayload,
   BookingDetail,
   BookingListItem,
@@ -138,4 +139,12 @@ export function geocodeBookingAddress(payload: {
 
 export function getTherapistsByDistance(bookingId: string) {
   return apiClient.get<TherapistsByDistanceResponse>(`/api/admin/bookings/${bookingId}/therapists-by-distance/`)
+}
+
+export function geocodeBookingById(bookingId: string) {
+  return apiClient.post<GeocodeBookingResponse>(`/api/admin/bookings/${bookingId}/geocode/`)
+}
+
+export function getBookingChangeLogs(bookingId: string) {
+  return apiClient.get<BookingChangeLogResponse>(`/api/admin/bookings/${bookingId}/change-logs/`)
 }

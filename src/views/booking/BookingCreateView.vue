@@ -1,26 +1,23 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { checkPhoneBooking, createBooking, geocodeBookingAddress } from '@/api/booking'
+import { checkPhoneBooking, createBooking } from '@/api/booking'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { isAdminLikeRole } from '@/lib/bookingTransitions'
-import { useAuthStore } from '@/stores/auth'
 import {
   buildConfirmationWhatsappMessage,
   buildInitialBookingWhatsappMessage,
   buildWhatsappUrl,
 } from '@/lib/bookingWhatsapp'
+import { buildCreateBookingPayload } from '@/lib/bookingPayload'
 import type { BookingCreatePayload } from '@/types/booking'
 
 type BookingMode = 'landing' | 'form'
 
 const currentMode = ref<BookingMode>('landing')
-const authStore = useAuthStore()
 const currentStep = ref<1 | 2 | 3>(1)
 const isLoading = ref(false)
 const isCheckingPhone = ref(false)
-const isGeocoding = ref(false)
 const errorMessage = ref('')
 const phoneCheckNotice = ref('')
 const successSummary = ref<{
@@ -34,7 +31,6 @@ const successSummary = ref<{
 const redirectingToWhatsapp = ref(false)
 const hasAvailableVoucher = ref(false)
 const availableVoucherLabel = ref('LOYALTY-10')
-const canUseAdminGeocode = computed(() => isAdminLikeRole(authStore.currentRole))
 
 const stepCards = computed(() => [
   { number: 1, title: 'Nomor HP', active: currentStep.value === 1 },
@@ -48,8 +44,6 @@ const form = reactive<BookingCreatePayload>({
   kelurahan: '',
   kecamatan: '',
   kota: '',
-  latitude: '',
-  longitude: '',
   no_hp: '',
   tgl_treatment: '',
   jam_treatment: '',
@@ -65,36 +59,6 @@ const whatsappTemplateUrl = computed(() => buildWhatsappUrl(buildInitialBookingW
 
 function openWhatsappTemplate() {
   window.location.href = whatsappTemplateUrl.value
-}
-
-async function handleGeocode() {
-  errorMessage.value = ''
-
-  if (!canUseAdminGeocode.value) {
-    errorMessage.value = 'Fitur cari koordinat hanya tersedia untuk admin.'
-    return
-  }
-
-  if (!form.alamat.trim() || !form.kota.trim()) {
-    errorMessage.value = 'Alamat dan kota wajib diisi sebelum cari koordinat.'
-    return
-  }
-
-  isGeocoding.value = true
-  try {
-    const { data } = await geocodeBookingAddress({
-      alamat: form.alamat,
-      kelurahan: form.kelurahan,
-      kecamatan: form.kecamatan,
-      kota: form.kota,
-    })
-    form.latitude = data.data.latitude
-    form.longitude = data.data.longitude
-  } catch (error: any) {
-    errorMessage.value = extractApiErrorMessage(error?.response?.data) ?? 'Gagal mencari koordinat alamat.'
-  } finally {
-    isGeocoding.value = false
-  }
 }
 
 function isValidTimeFormat(value: string) {
@@ -134,12 +98,6 @@ function extractApiErrorMessage(apiError: any): string | null {
   }
 
   return null
-}
-
-function normalizeLatLng(value: number | string | undefined) {
-  if (value === '' || value === undefined) return undefined
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : undefined
 }
 
 async function continueToFormStepTwo() {
@@ -203,11 +161,7 @@ async function submitBooking() {
   isLoading.value = true
 
   try {
-    const { data } = await createBooking({
-      ...form,
-      latitude: normalizeLatLng(form.latitude),
-      longitude: normalizeLatLng(form.longitude),
-    })
+    const { data } = await createBooking(buildCreateBookingPayload(form))
     successSummary.value = {
       bookingId: data.data.booking_id,
       nama: form.nama,
@@ -391,22 +345,6 @@ async function submitBooking() {
           <div class="grid gap-2">
             <Typography variant="label">Kecamatan</Typography>
             <Input v-model="form.kecamatan" class="h-11" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_1fr_auto]">
-          <div class="grid gap-2">
-            <Typography variant="label">Latitude</Typography>
-            <Input v-model="form.latitude" type="number" step="any" class="h-11" />
-          </div>
-          <div class="grid gap-2">
-            <Typography variant="label">Longitude</Typography>
-            <Input v-model="form.longitude" type="number" step="any" class="h-11" />
-          </div>
-          <div class="flex items-end" v-if="canUseAdminGeocode">
-            <Button type="button" variant="outline" :disabled="isGeocoding" @click="handleGeocode">
-              {{ isGeocoding ? 'Mencari...' : 'Cari Koordinat' }}
-            </Button>
           </div>
         </div>
 

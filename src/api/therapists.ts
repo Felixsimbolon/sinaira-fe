@@ -9,6 +9,7 @@ export function createTherapist(payload: {
   username?: string
   name: string
   email: string
+  no_hp?: string
   kelurahan?: string
   kecamatan?: string
   kota?: string
@@ -34,6 +35,7 @@ export function updateTherapist(
     username: string
     name: string
     email: string
+    no_hp: string
     kelurahan: string
     kecamatan: string
     kota: string
@@ -52,5 +54,9 @@ export function updateTherapist(
 
 export function deleteTherapist(id: number) {
   return apiClient.delete<void>(`/api/therapists/${id}/`)
+}
+
+export function geocodeTherapistById(id: number) {
+  return apiClient.post<Therapist>(`/api/admin/therapists/${id}/geocode/`)
 }
 

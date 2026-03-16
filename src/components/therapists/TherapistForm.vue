@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { isValidPhoneDigits } from '@/lib/validators'
 
 const props = defineProps<{
   mode?: 'create' | 'edit'
@@ -12,6 +13,7 @@ const props = defineProps<{
     name: string
     username: string
     email: string
+    no_hp: string
     kelurahan: string
     kecamatan: string
     kota: string
@@ -33,6 +35,7 @@ const emit = defineEmits<{
     username: string
     email: string
     password: string
+    no_hp: string
     kelurahan: string
     kecamatan: string
     kota: string
@@ -55,6 +58,7 @@ const form = ref({
   username: '',
   email: '',
   password: '',
+  no_hp: '',
   kelurahan: '',
   kecamatan: '',
   kota: '',
@@ -74,6 +78,7 @@ const touched = ref({
   username: false,
   email: false,
   password: false,
+  no_hp: false,
   license_number: false,
   specialization: false,
   years_experience: false,
@@ -110,6 +115,14 @@ const validationErrors = computed(() => {
   if (touched.value.email && !form.value.email.trim()) {
     errors.email = 'Email wajib diisi.'
   }
+  if (touched.value.no_hp) {
+    const cleanPhone = form.value.no_hp.trim()
+    if (!cleanPhone) {
+      errors.no_hp = 'No. HP wajib diisi.'
+    } else if (!isValidPhoneDigits(cleanPhone)) {
+      errors.no_hp = 'No. HP harus angka 10-15 digit.'
+    }
+  }
   if (touched.value.password && props.mode !== 'edit' && !form.value.password) {
     errors.password = 'Password wajib diisi.'
   }
@@ -134,6 +147,7 @@ const isFormValid = computed(() => {
     f.name.trim() &&
     (props.mode === 'edit' || f.username.trim()) &&
     f.email.trim() &&
+    isValidPhoneDigits(f.no_hp) &&
     (props.mode === 'edit' || !!f.password)
 
   if (props.mode === 'edit') {
@@ -168,6 +182,7 @@ function touchAll() {
     username: props.mode !== 'edit',
     email: true,
     password: props.mode !== 'edit',
+    no_hp: true,
     license_number: true,
     specialization: true,
     years_experience: true,
@@ -184,6 +199,7 @@ function handleSubmit() {
     username: form.value.username.trim(),
     email: form.value.email.trim(),
     password: form.value.password,
+    no_hp: form.value.no_hp.trim(),
     kelurahan: form.value.kelurahan.trim(),
     kecamatan: form.value.kecamatan.trim(),
     kota: form.value.kota.trim(),
@@ -255,6 +271,22 @@ function handleSubmit() {
         </Typography>
       </div>
 
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="no_hp">
+          No. HP <span class="text-red-500">*</span>
+        </Typography>
+        <Input
+          id="no_hp"
+          v-model="form.no_hp"
+          placeholder="contoh: 081234567890"
+          :disabled="isLoading"
+          @blur="markTouched('no_hp')"
+        />
+        <Typography v-if="fieldError('no_hp')" variant="c1" color="text-red-500">
+          {{ fieldError('no_hp') }}
+        </Typography>
+      </div>
+
       <!-- Password (hanya create) -->
       <div class="flex flex-col gap-1.5">
         <Typography variant="label" as="label" for="password">
@@ -315,7 +347,7 @@ function handleSubmit() {
         />
       </div>
 
-      <div class="flex flex-col gap-1.5">
+      <div v-if="mode === 'edit'" class="flex flex-col gap-1.5">
         <Typography variant="label" as="label" for="latitude">
           Latitude
         </Typography>
@@ -329,7 +361,7 @@ function handleSubmit() {
         />
       </div>
 
-      <div class="flex flex-col gap-1.5">
+      <div v-if="mode === 'edit'" class="flex flex-col gap-1.5">
         <Typography variant="label" as="label" for="longitude">
           Longitude
         </Typography>

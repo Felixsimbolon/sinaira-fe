@@ -81,3 +81,23 @@ export interface TherapistDistanceItem {
   kecamatan?: string
   distance_km: number
 }
+
+export interface BookingChangeLogActor {
+  id: number
+  username: string
+  name: string
+}
+
+export interface BookingChangeLogItem {
+  id: number
+  field_name: string
+  old_value: string | null
+  new_value: string | null
+  changed_by: BookingChangeLogActor | null
+  changed_at: string
+}
+
+export interface BookingChangeLogResponse {
+  count: number
+  results: BookingChangeLogItem[]
+}

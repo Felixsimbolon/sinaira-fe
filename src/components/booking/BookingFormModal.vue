@@ -11,8 +11,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Typography from '@/components/common/Typography.vue'
-import { adminCreateBooking, geocodeBookingAddress, parseWhatsappMessage } from '@/api/booking'
+import { adminCreateBooking, parseWhatsappMessage } from '@/api/booking'
 import { extractApiErrorMessage } from '@/lib/apiError'
+import { buildCreateBookingPayload } from '@/lib/bookingPayload'
 import type { BookingCreatePayload } from '@/types/booking'
 
 const props = defineProps<{ open: boolean }>()
@@ -26,12 +27,6 @@ const MONTH_MAP: Record<string, string> = {
   januari: '01', februari: '02', maret: '03', april: '04',
   mei: '05', juni: '06', juli: '07', agustus: '08',
   september: '09', oktober: '10', november: '11', desember: '12',
-}
-
-function normalizeLatLng(value: number | string | undefined) {
-  if (value === '' || value === undefined) return undefined
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : undefined
 }
 
 function parseIndonesianDate(raw: string): string {
@@ -49,7 +44,6 @@ const whatsappMessage = ref('')
 const isParsing = ref(false)
 const parseError = ref('')
 const isSubmitting = ref(false)
-const isGeocoding = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
 
@@ -59,8 +53,6 @@ const form = reactive<BookingCreatePayload>({
   kelurahan: '',
   kecamatan: '',
   kota: '',
-  latitude: '',
-  longitude: '',
   no_hp: '',
   tgl_treatment: '',
   jam_treatment: '',
@@ -78,8 +70,6 @@ const isFormDirty = computed(() =>
   form.kelurahan !== '' ||
   form.kecamatan !== '' ||
   form.kota !== '' ||
-  String(form.latitude ?? '') !== '' ||
-  String(form.longitude ?? '') !== '' ||
   form.no_hp !== '' ||
   form.tgl_treatment !== '' ||
   form.jam_treatment !== '' ||
@@ -103,8 +93,6 @@ function resetState() {
     kelurahan: '',
     kecamatan: '',
     kota: '',
-    latitude: '',
-    longitude: '',
     no_hp: '',
     tgl_treatment: '',
     jam_treatment: '',
@@ -115,31 +103,6 @@ function resetState() {
     notes: '',
     voucher_code: '',
   })
-}
-
-async function handleGeocode() {
-  errorMessage.value = ''
-
-  if (!form.alamat.trim() || !form.kota.trim()) {
-    errorMessage.value = 'Alamat dan kota wajib diisi sebelum cari koordinat.'
-    return
-  }
-
-  isGeocoding.value = true
-  try {
-    const { data } = await geocodeBookingAddress({
-      alamat: form.alamat,
-      kelurahan: form.kelurahan,
-      kecamatan: form.kecamatan,
-      kota: form.kota,
-    })
-    form.latitude = data.data.latitude
-    form.longitude = data.data.longitude
-  } catch (error: any) {
-    errorMessage.value = extractApiErrorMessage(error, 'Gagal mencari koordinat alamat.')
-  } finally {
-    isGeocoding.value = false
-  }
 }
 
 function handleOpenChange(value: boolean) {
@@ -240,11 +203,7 @@ async function handleSubmit() {
   isSubmitting.value = true
 
   try {
-    await adminCreateBooking({
-      ...form,
-      latitude: normalizeLatLng(form.latitude),
-      longitude: normalizeLatLng(form.longitude),
-    })
+    await adminCreateBooking(buildCreateBookingPayload(form))
     successMessage.value = 'Booking berhasil dibuat!'
     emit('created')
     setTimeout(() => {
@@ -317,22 +276,6 @@ watch(() => props.open, (val) => {
             <div class="grid gap-2">
               <Typography variant="label">Kecamatan</Typography>
               <Input v-model="form.kecamatan" class="h-11" />
-            </div>
-          </div>
-
-          <div class="grid gap-4 md:grid-cols-[1fr_1fr_auto]">
-            <div class="grid gap-2">
-              <Typography variant="label">Latitude</Typography>
-              <Input v-model="form.latitude" type="number" step="any" class="h-11" />
-            </div>
-            <div class="grid gap-2">
-              <Typography variant="label">Longitude</Typography>
-              <Input v-model="form.longitude" type="number" step="any" class="h-11" />
-            </div>
-            <div class="flex items-end">
-              <Button type="button" variant="outline" :disabled="isGeocoding" @click="handleGeocode">
-                {{ isGeocoding ? 'Mencari...' : 'Cari Koordinat' }}
-              </Button>
             </div>
           </div>
 
