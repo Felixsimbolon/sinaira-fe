@@ -102,6 +102,17 @@ const router = createRouter({
           name: 'admin-bookings-detail',
           component: () => import('../views/admin/BookingDetailView.vue'),
         },
+        {
+          path: 'reviews',
+          name: 'admin-reviews',
+          component: () => import('../views/admin/ReviewListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
+        },
+        {
+          path: 'performance-summary',
+          name: 'admin-performance-summary',
+          component: () => import('../views/admin/TherapistPerformanceSummaryView.vue'),
+        },
       ],
     },
   ],
@@ -122,6 +133,14 @@ router.beforeEach((to) => {
   if (to.meta.disallowTherapist && authStore.currentRole === 'THERAPIST') {
     // Therapist diarahkan ke halaman Sesi Saya sebagai home mereka.
     return { name: 'admin-my-sessions' }
+  }
+
+  if (Array.isArray(to.meta.allowedRoles)) {
+    const role = authStore.currentRole
+    const allowedRoles = to.meta.allowedRoles as string[]
+    if (!role || !allowedRoles.includes(role)) {
+      return { name: 'admin-dashboard' }
+    }
   }
 })
 

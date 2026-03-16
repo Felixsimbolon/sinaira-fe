@@ -62,22 +62,33 @@ const sidebarMenu = [
   {
     label: 'ANALITIK',
     items: [
-      { title: 'Laporan', icon: BarChart3, to: '/admin/reports' },
+      { title: 'Performance Summary', icon: BarChart3, to: '/admin/performance-summary' },
     ],
   },
 ]
 
 const filteredSidebarMenu = computed(() => {
   const role = authStore.currentRole
+  const showReviewMenu = role === 'OWNER' || role === 'SUPERVISOR'
+  const showPerformanceSummaryMenu = role === 'OWNER' || role === 'SUPERVISOR'
+  const disallowedPaths = new Set<string>()
+
+  if (!showReviewMenu) {
+    disallowedPaths.add('/admin/reviews')
+  }
+
+  if (!showPerformanceSummaryMenu) {
+    disallowedPaths.add('/admin/performance-summary')
+  }
 
   if (role === 'THERAPIST') {
     const hiddenPaths = new Set([
-      '/admin', // dashboard
+      '/admin',
       '/admin/accounts',
       '/admin/therapists',
       '/admin/membership',
       '/admin/promo',
-      '/admin/reports',
+      ...Array.from(disallowedPaths),
     ])
 
     return sidebarMenu
@@ -89,6 +100,11 @@ const filteredSidebarMenu = computed(() => {
   }
 
   return sidebarMenu
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !disallowedPaths.has(item.to)),
+    }))
+    .filter((group) => group.items.length > 0)
 })
 
 function isActive(to: string): boolean {
@@ -103,7 +119,6 @@ function handleLogout() {
 
 <template>
   <Sidebar collapsible="icon">
-    <!-- Header -->
     <SidebarHeader class="bg-primary-800 px-6 py-6 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-4">
       <Typography variant="s1" color="text-secondary-200" as="span" class="group-data-[collapsible=icon]:hidden">SiNaira</Typography>
       <Typography variant="c1" color="text-secondary-200" as="span" class="-mt-1 group-data-[collapsible=icon]:hidden">
@@ -111,10 +126,9 @@ function handleLogout() {
       </Typography>
     </SidebarHeader>
 
-    <!-- Menu -->
-    <SidebarContent class="bg-primary-800  py-4">
+    <SidebarContent class="bg-primary-800 py-4">
       <SidebarGroup v-for="group in filteredSidebarMenu" :key="group.label">
-        <SidebarGroupLabel class="text-grey-400 text-[11px] tracking-wider mb-1">
+        <SidebarGroupLabel class="mb-1 text-[11px] tracking-wider text-grey-400">
           {{ group.label }}
         </SidebarGroupLabel>
         <SidebarMenu>
@@ -135,11 +149,10 @@ function handleLogout() {
       </SidebarGroup>
     </SidebarContent>
 
-    <!-- Footer -->
     <SidebarFooter class="bg-primary-800 px-2 pb-4">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton @click="handleLogout" class="text-red-300 hover:text-red-600 hover:bg-red-50">
+          <SidebarMenuButton @click="handleLogout" class="text-red-300 hover:bg-red-50 hover:text-red-600">
             <LogOut class="size-4" />
             <span>Logout</span>
           </SidebarMenuButton>
