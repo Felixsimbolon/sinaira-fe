@@ -48,6 +48,21 @@ const addressSuggestions = ref<Array<{
 const isAddressLoading = ref(false)
 const showAddressSuggestions = ref(false)
 let addressSearchDebounce: ReturnType<typeof setTimeout> | null = null
+const BOOKING_SUBMITTED_STATE_KEY = 'senaira_booking_submitted_state_v1'
+const BOOKING_SUBMITTED_STATE_MAX_AGE_MS = 30 * 60 * 1000
+const MINIMUM_BOOKING_TOTAL = 180000
+
+interface PersistedSubmittedState {
+  summary: {
+    bookingId: string
+    nama: string
+    noHp: string
+    layanan: string
+    jadwal: string
+    voucherCode?: string
+  }
+  savedAt: number
+}
 
 const stepCards = computed(() => [
   { number: 1, title: 'Nomor HP', active: currentStep.value === 1 },
@@ -73,7 +88,26 @@ const form = reactive<BookingCreatePayload>({
 
 const whatsappTemplateUrl = computed(() => buildWhatsappUrl(buildInitialBookingWhatsappMessage()))
 
+const selectedLayananTotalPrice = computed(() => {
+  if (!selectedLayananNames.value.length) return 0
+
+  return selectedLayananNames.value.reduce((total, selectedName) => {
+    const layanan = layananOptions.value.find((item) => item.nama === selectedName)
+    return total + (layanan?.harga ?? 0)
+  }, 0)
+})
+
+const formattedSelectedTotalPrice = computed(() => {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(selectedLayananTotalPrice.value)
+})
+
 onMounted(async () => {
+  restoreSubmittedState()
+
   try {
     const { data } = await getLayananList({ is_active: true })
     layananOptions.value = data
@@ -86,13 +120,63 @@ function openWhatsappTemplate() {
   window.location.href = whatsappTemplateUrl.value
 }
 
-function isValidTimeFormat(value: string) {
-  if (!/^\d{2}:\d{2}$/.test(value)) return false
-  const parts = value.split(':')
-  if (parts.length !== 2) return false
+function resetBookingFormState() {
+  form.nama = ''
+  form.alamat = ''
+  form.kota = ''
+  form.kode_pos = ''
+  form.no_hp = ''
+  form.tgl_treatment = ''
+  form.jam_treatment = ''
+  form.perawatan_pilihan = ''
+  form.aromatherapy_oil = 'JASMINE'
+  form.kondisi_khusus = ''
+  form.tahu_dari = ''
+  form.notes = ''
+  form.voucher_code = ''
+  selectedLayananNames.value = []
+  addressSuggestions.value = []
+  showAddressSuggestions.value = false
+  successSummary.value = null
+  redirectingToWhatsapp.value = false
+  errorMessage.value = ''
+  hasAvailableVoucher.value = false
+}
+
+function goBackToHome() {
+  clearSubmittedState()
+  resetBookingFormState()
+  currentStep.value = 1
+  currentMode.value = 'landing'
+}
+
+function startWebsiteBooking() {
+  clearSubmittedState()
+  resetBookingFormState()
+  currentStep.value = 1
+  currentMode.value = 'form'
+}
+
+function normalizeTimeValue(value: string): string | null {
+  const normalized = value.trim().replace('.', ':')
+  if (!/^\d{2}:\d{2}(:\d{2})?$/.test(normalized)) return null
+
+  const parts = normalized.split(':')
   const hour = Number(parts[0])
   const minute = Number(parts[1])
-  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
+  const second = parts.length === 3 ? Number(parts[2]) : 0
+
+  if (
+    Number.isNaN(hour) || Number.isNaN(minute) || Number.isNaN(second) ||
+    hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59
+  ) {
+    return null
+  }
+
+  const hh = String(hour).padStart(2, '0')
+  const mm = String(minute).padStart(2, '0')
+  const ss = String(second).padStart(2, '0')
+  return `${hh}:${mm}:${ss}`
 }
 
 function formatLayananOptionLabel(layanan: Layanan): string {
@@ -255,11 +339,60 @@ function generateConfirmationMessage() {
 }
 
 function redirectToConfirmationWhatsapp() {
+  if (!successSummary.value) return
+
+  persistSubmittedState(successSummary.value)
   redirectingToWhatsapp.value = true
   const url = buildWhatsappUrl(generateConfirmationMessage())
   setTimeout(() => {
     window.location.href = url
   }, 1200)
+}
+
+function persistSubmittedState(summary: NonNullable<typeof successSummary.value>) {
+  try {
+    const payload: PersistedSubmittedState = {
+      summary,
+      savedAt: Date.now(),
+    }
+    sessionStorage.setItem(BOOKING_SUBMITTED_STATE_KEY, JSON.stringify(payload))
+  } catch {
+    // Ignore storage errors (private mode/quota) and continue normal flow.
+  }
+}
+
+function clearSubmittedState() {
+  try {
+    sessionStorage.removeItem(BOOKING_SUBMITTED_STATE_KEY)
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function restoreSubmittedState() {
+  try {
+    const raw = sessionStorage.getItem(BOOKING_SUBMITTED_STATE_KEY)
+    if (!raw) return
+
+    const parsed = JSON.parse(raw) as PersistedSubmittedState
+    if (!parsed?.summary || !parsed?.savedAt) {
+      clearSubmittedState()
+      return
+    }
+
+    const isExpired = Date.now() - parsed.savedAt > BOOKING_SUBMITTED_STATE_MAX_AGE_MS
+    if (isExpired) {
+      clearSubmittedState()
+      return
+    }
+
+    successSummary.value = parsed.summary
+    currentMode.value = 'form'
+    currentStep.value = 3
+    redirectingToWhatsapp.value = false
+  } catch {
+    clearSubmittedState()
+  }
 }
 
 async function submitBooking() {
@@ -271,12 +404,20 @@ async function submitBooking() {
     return
   }
 
-  form.perawatan_pilihan = selectedLayananNames.value.join(', ')
-
-  if (!isValidTimeFormat(form.jam_treatment)) {
-    errorMessage.value = 'Jam treatment harus format HH:MM (contoh 14:30).'
+  if (selectedLayananTotalPrice.value < MINIMUM_BOOKING_TOTAL) {
+    errorMessage.value = 'Total harga layanan minimal Rp 180.000 agar booking bisa disubmit.'
     return
   }
+
+  form.perawatan_pilihan = selectedLayananNames.value.join(', ')
+
+  const normalizedTime = normalizeTimeValue(form.jam_treatment)
+  if (!normalizedTime) {
+    errorMessage.value = 'Jam treatment harus format HH:MM atau HH:MM:SS (contoh 14:30).'
+    return
+  }
+
+  form.jam_treatment = normalizedTime
 
   isLoading.value = true
 
@@ -291,6 +432,7 @@ async function submitBooking() {
       voucherCode: form.voucher_code,
     }
     currentStep.value = 3
+    currentMode.value = 'form'
     redirectToConfirmationWhatsapp()
   } catch (error: any) {
     const apiError = error?.response?.data
@@ -387,7 +529,7 @@ async function submitBooking() {
           <div class="rounded-xl bg-grey-50 p-4 text-sm text-grey-600">
             Form lebih nyaman untuk input terstruktur dan validasi otomatis.
           </div>
-          <Button variant="outline" class="w-full" @click="currentMode = 'form'">Isi Form Website</Button>
+          <Button variant="outline" class="w-full" @click="startWebsiteBooking">Isi Form Website</Button>
         </div>
       </div>
 
@@ -413,7 +555,7 @@ async function submitBooking() {
         </div>
 
         <div class="flex gap-3">
-          <Button type="button" variant="outline" @click="currentMode = 'landing'">Kembali</Button>
+          <Button type="button" variant="outline" @click="goBackToHome">Kembali</Button>
           <Button type="submit" :disabled="isCheckingPhone">
             {{ isCheckingPhone ? 'Memeriksa...' : 'Lanjut Isi Data' }}
           </Button>
@@ -509,9 +651,9 @@ async function submitBooking() {
             <Input
               v-model="form.jam_treatment"
               type="time"
-              step="900"
-              min="09:00"
-              max="19:00"
+              step="60"
+              min="05:00"
+              max="21:00"
               required
               class="h-11"
             />
@@ -539,6 +681,10 @@ async function submitBooking() {
           <Typography variant="c1" color="text-grey-500">
             Boleh pilih lebih dari satu layanan.
           </Typography>
+          <div class="rounded-xl border border-primary-200 bg-primary-50/60 p-3 text-sm text-primary-900">
+            <p><strong>Total harga layanan:</strong> {{ formattedSelectedTotalPrice }}</p>
+            <p class="mt-1 text-xs text-primary-700">Minimal total layanan Rp 180.000 untuk bisa submit booking.</p>
+          </div>
         </div>
 
         <div class="grid gap-2">
@@ -611,7 +757,10 @@ async function submitBooking() {
           {{ redirectingToWhatsapp ? 'Mengalihkan ke WhatsApp...' : 'Klik tombol di bawah jika belum teralihkan.' }}
         </p>
 
-        <Button @click="redirectToConfirmationWhatsapp">Kirim Konfirmasi ke WhatsApp</Button>
+        <div class="flex flex-wrap gap-3">
+          <Button @click="redirectToConfirmationWhatsapp">Kirim Konfirmasi ke WhatsApp</Button>
+          <Button variant="outline" @click="goBackToHome">Back to Home</Button>
+        </div>
       </div>
     </div>
   </div>

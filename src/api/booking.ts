@@ -48,8 +48,17 @@ export function getAdminBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/admin/bookings/${bookingId}/`)
 }
 
-export function updateAdminBookingStatus(bookingId: string, status: BookingStatus) {
-  return apiClient.patch<{ status: BookingStatus }>(`/api/admin/bookings/${bookingId}/status/`, { status })
+interface UpdateAdminBookingStatusPayload {
+  status?: BookingStatus
+  harga?: number
+  total_pembayaran?: number
+}
+
+export function updateAdminBookingStatus(
+  bookingId: string,
+  payload: UpdateAdminBookingStatusPayload,
+) {
+  return apiClient.patch<{ status: BookingStatus }>(`/api/admin/bookings/${bookingId}/status/`, payload)
 }
 
 export function getBookingChangeLogs(bookingId: string) {

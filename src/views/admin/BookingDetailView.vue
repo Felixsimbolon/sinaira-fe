@@ -3,6 +3,7 @@ import { onMounted, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -30,6 +31,59 @@ const selectedStatus = ref<BookingStatus | ''>('')
 const isStatusUpdating = ref(false)
 const statusUpdateError = ref('')
 const statusUpdateSuccess = ref('')
+const hargaInput = ref('')
+const totalPembayaranInput = ref('')
+
+const shouldShowPaymentInputs = computed(
+  () => selectedStatus.value === 'PAID' || booking.value?.status === 'PAID',
+)
+
+const hasPaymentChanges = computed(() => {
+  if (!booking.value || !shouldShowPaymentInputs.value) return false
+
+  const currentHarga = booking.value.harga == null ? null : Number(booking.value.harga)
+  const currentTotal = booking.value.total_pembayaran == null ? null : Number(booking.value.total_pembayaran)
+  const inputHarga = parseCurrencyInput(hargaInput.value)
+  const inputTotal = parseCurrencyInput(totalPembayaranInput.value)
+
+  return inputHarga !== currentHarga || inputTotal !== currentTotal
+})
+
+const canSubmitStatusUpdate = computed(() => {
+  if (isStatusUpdating.value) return false
+  return Boolean(selectedStatus.value) || hasPaymentChanges.value
+})
+
+function parseCurrencyInput(rawValue: string): number | null {
+  const cleaned = rawValue.trim()
+  if (!cleaned) return null
+
+  // Keep only digits and separators to handle values like "250.000" or "250,000".
+  const safe = cleaned.replace(/[^0-9.,]/g, '')
+  if (!safe) return null
+
+  let normalized = safe
+  const hasDot = safe.includes('.')
+  const hasComma = safe.includes(',')
+
+  if (hasDot && hasComma) {
+    // Assume dot as thousands and comma as decimals in mixed locale values.
+    normalized = safe.replace(/\./g, '').replace(',', '.')
+  } else if (hasComma && !hasDot) {
+    // Treat comma-only values as thousands separators for integer currency input.
+    normalized = safe.replace(/,/g, '')
+  } else if (hasDot) {
+    const segments = safe.split('.')
+    // If all segments after first are 3 digits, dot is likely thousands separator.
+    const isThousandsDot = segments.length > 1 && segments.slice(1).every((s) => s.length === 3)
+    if (isThousandsDot) {
+      normalized = safe.replace(/\./g, '')
+    }
+  }
+
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) ? parsed : null
+}
 
 const availableNextStatuses = computed<BookingStatus[]>(() => {
   if (!booking.value) return []
@@ -44,6 +98,8 @@ async function fetchDetail() {
     const { data } = await getAdminBookingDetail(bookingId)
     booking.value = data
     selectedStatus.value = ''
+    hargaInput.value = data.harga != null ? String(data.harga) : ''
+    totalPembayaranInput.value = data.total_pembayaran != null ? String(data.total_pembayaran) : ''
   } catch (error: any) {
     if (error?.response?.status === 404) {
       errorMessage.value = 'Booking tidak ditemukan.'
@@ -71,19 +127,82 @@ async function fetchChangeLogs() {
 }
 
 async function handleStatusUpdate() {
-  if (!booking.value || !selectedStatus.value) return
+  if (!booking.value) return
+
+  const hasStatusChange = Boolean(selectedStatus.value)
+  if (!hasStatusChange && !hasPaymentChanges.value) {
+    statusUpdateError.value = 'Belum ada perubahan untuk disimpan.'
+    return
+  }
+
+  if (shouldShowPaymentInputs.value) {
+    if (hargaInput.value.trim() && !totalPembayaranInput.value.trim()) {
+      totalPembayaranInput.value = hargaInput.value
+    }
+
+    if (!hargaInput.value.trim() || !totalPembayaranInput.value.trim()) {
+      statusUpdateError.value = 'Status PAID butuh harga dan total pembayaran. Isi harga dulu, total bisa otomatis terisi.'
+      return
+    }
+  }
+
   isStatusUpdating.value = true
   statusUpdateError.value = ''
   statusUpdateSuccess.value = ''
   try {
-    await updateAdminBookingStatus(booking.value.booking_id, selectedStatus.value as BookingStatus)
+    const targetStatus = (selectedStatus.value || booking.value.status) as BookingStatus
+    const parsedHarga = parseCurrencyInput(hargaInput.value)
+    const parsedTotal = parseCurrencyInput(totalPembayaranInput.value)
+
+    const payload: {
+      status?: BookingStatus
+      harga?: number
+      total_pembayaran?: number
+    } = {}
+
+    if (hasStatusChange) {
+      payload.status = targetStatus
+    }
+
+    // Always send these values when present so backend receives latest edits.
+    if (parsedHarga !== null) {
+      payload.harga = parsedHarga
+    }
+    if (parsedTotal !== null) {
+      payload.total_pembayaran = parsedTotal
+    }
+
+    if ((payload.status === 'PAID' || (!payload.status && booking.value.status === 'PAID')) && (parsedHarga === null || parsedTotal === null)) {
+      statusUpdateError.value = 'Harga dan total pembayaran harus angka valid (contoh: 220000 atau 220.000).' 
+      return
+    }
+
+    await updateAdminBookingStatus(booking.value.booking_id, payload)
     await fetchDetail()
     await fetchChangeLogs()
-    statusUpdateSuccess.value = `Status berhasil diubah ke ${BOOKING_STATUS_LABELS[selectedStatus.value as BookingStatus]}.`
+    statusUpdateSuccess.value = hasStatusChange
+      ? `Status berhasil diubah ke ${BOOKING_STATUS_LABELS[targetStatus]}.`
+      : 'Harga dan total pembayaran berhasil diperbarui.'
   } catch (err: any) {
+    const apiErrors = err?.response?.data
+    const errorMessages: string[] = []
+
+    if (apiErrors?.harga) {
+      errorMessages.push(Array.isArray(apiErrors.harga) ? apiErrors.harga[0] : apiErrors.harga)
+    }
+    if (apiErrors?.total_pembayaran) {
+      errorMessages.push(
+        Array.isArray(apiErrors.total_pembayaran)
+          ? apiErrors.total_pembayaran[0]
+          : apiErrors.total_pembayaran,
+      )
+    }
+
     statusUpdateError.value =
-      err?.response?.data?.status?.[0] ??
-      err?.response?.data?.detail ??
+      errorMessages.join(' ') ||
+      apiErrors?.status?.[0] ||
+      apiErrors?.status ||
+      apiErrors?.detail ||
       'Gagal mengubah status.'
   } finally {
     isStatusUpdating.value = false
@@ -93,6 +212,8 @@ async function handleStatusUpdate() {
 function formatFieldName(field: string): string {
   const map: Record<string, string> = {
     status: 'Status',
+    harga: 'Harga Dasar',
+    total_pembayaran: 'Total Pembayaran',
     therapist_id: 'Terapis',
     therapist: 'Terapis',
     notes: 'Catatan',
@@ -158,6 +279,7 @@ onMounted(async () => {
             :class="{
               'bg-yellow-100 text-yellow-700': booking.status === 'PENDING',
               'bg-blue-100 text-blue-700': booking.status === 'CONFIRMED',
+              'bg-emerald-100 text-emerald-700': booking.status === 'PAID',
               'bg-indigo-100 text-indigo-700': booking.status === 'ASSIGNED',
               'bg-teal-100 text-teal-700': booking.status === 'CHECKED_IN',
               'bg-sky-100 text-sky-700': booking.status === 'CHECKED_OUT',
@@ -175,6 +297,8 @@ onMounted(async () => {
         <div><strong>Tanggal:</strong> {{ booking.tgl_treatment }}</div>
         <div><strong>Jam:</strong> {{ booking.jam_treatment }}</div>
         <div><strong>Layanan:</strong> {{ booking.perawatan_pilihan }}</div>
+        <div><strong>Harga:</strong> {{ booking.harga ?? '-' }}</div>
+        <div><strong>Total Pembayaran:</strong> {{ booking.total_pembayaran ?? '-' }}</div>
         <div><strong>Aromatherapy:</strong> {{ booking.aromatherapy_oil }}</div>
         <div class="md:col-span-2"><strong>Kondisi Khusus:</strong> {{ booking.kondisi_khusus || '-' }}</div>
         <div><strong>Tahu dari:</strong> {{ booking.tahu_dari || '-' }}</div>
@@ -211,8 +335,30 @@ onMounted(async () => {
             </SelectContent>
           </Select>
 
+          <Input
+            v-if="shouldShowPaymentInputs"
+            v-model="hargaInput"
+            type="text"
+            inputmode="decimal"
+            class="w-44"
+            placeholder="Harga (contoh 220000)"
+          />
+
+          <Input
+            v-if="shouldShowPaymentInputs"
+            v-model="totalPembayaranInput"
+            type="text"
+            inputmode="decimal"
+            class="w-52"
+            placeholder="Total pembayaran"
+          />
+
+          <p v-if="shouldShowPaymentInputs" class="text-xs text-grey-500">
+            Total pembayaran wajib ada untuk status PAID. Jika kosong, akan diisi otomatis sama dengan harga.
+          </p>
+
           <Button
-            :disabled="!selectedStatus || isStatusUpdating"
+            :disabled="!canSubmitStatusUpdate"
             @click="handleStatusUpdate"
           >
             {{ isStatusUpdating ? 'Menyimpan...' : 'Simpan Status' }}
