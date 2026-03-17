@@ -14,6 +14,7 @@ const props = defineProps<{
     email: string
     license_number: string
     specialization: string
+    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean
@@ -31,6 +32,7 @@ const emit = defineEmits<{
     // therapist profile fields
     license_number: string
     specialization: string
+    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean
@@ -48,6 +50,7 @@ const form = ref({
   // therapist fields
   license_number: '',
   specialization: '',
+  address: '',
   years_experience: '' as unknown as number | '',
   consultation_rate: '' as unknown as number | '',
   is_active: true,
@@ -59,6 +62,8 @@ const touched = ref({
   username: false,
   email: false,
   password: false,
+  license_number: false,
+  address: false,
   specialization: false,
   years_experience: false,
   consultation_rate: false,
@@ -150,6 +155,8 @@ function touchAll() {
     username: props.mode !== 'edit',
     email: true,
     password: props.mode !== 'edit',
+    license_number: true,
+    address: true,
     specialization: true,
     years_experience: true,
     consultation_rate: true,
@@ -167,6 +174,7 @@ function handleSubmit() {
     password: form.value.password,
     license_number: form.value.license_number.trim(),
     specialization: form.value.specialization.trim(),
+    address: form.value.address.trim(),
     years_experience: Number(form.value.years_experience),
     consultation_rate: Number(form.value.consultation_rate),
     is_active: form.value.is_active,
@@ -269,6 +277,23 @@ function handleSubmit() {
         />
         <Typography v-if="fieldError('specialization')" variant="c1" color="text-red-500">
           {{ fieldError('specialization') }}
+        </Typography>
+      </div>
+
+      <!-- Alamat -->
+      <div class="flex flex-col gap-1.5 md:col-span-2">
+        <Typography variant="label" as="label" for="address">
+          Alamat
+        </Typography>
+        <Input
+          id="address"
+          v-model="form.address"
+          placeholder="contoh: Jl. Contoh No. 123, Jakarta"
+          :disabled="isLoading"
+          @blur="markTouched('address')"
+        />
+        <Typography v-if="fieldError('address')" variant="c1" color="text-red-500">
+          {{ fieldError('address') }}
         </Typography>
       </div>
 

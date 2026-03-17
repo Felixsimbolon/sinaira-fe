@@ -1,0 +1,427 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { checkPhoneBooking, createBooking } from '@/api/booking'
+import Typography from '@/components/common/Typography.vue'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  buildConfirmationWhatsappMessage,
+  buildInitialBookingWhatsappMessage,
+  buildWhatsappUrl,
+} from '@/lib/bookingWhatsapp'
+import type { BookingCreatePayload } from '@/types/booking'
+
+type BookingMode = 'landing' | 'form'
+
+const currentMode = ref<BookingMode>('landing')
+const currentStep = ref<1 | 2 | 3>(1)
+const isLoading = ref(false)
+const isCheckingPhone = ref(false)
+const errorMessage = ref('')
+const phoneCheckNotice = ref('')
+const successSummary = ref<{
+  bookingId: string
+  nama: string
+  noHp: string
+  layanan: string
+  jadwal: string
+  voucherCode?: string
+} | null>(null)
+const redirectingToWhatsapp = ref(false)
+const hasAvailableVoucher = ref(false)
+const availableVoucherLabel = ref('LOYALTY-10')
+
+const stepCards = computed(() => [
+  { number: 1, title: 'Nomor HP', active: currentStep.value === 1 },
+  { number: 2, title: 'Isi Detail Booking', active: currentStep.value === 2 },
+  { number: 3, title: 'Konfirmasi WhatsApp', active: currentStep.value === 3 },
+])
+
+const form = reactive<BookingCreatePayload>({
+  nama: '',
+  alamat: '',
+  kota: '',
+  no_hp: '',
+  tgl_treatment: '',
+  jam_treatment: '',
+  perawatan_pilihan: '',
+  aromatherapy_oil: 'JASMINE',
+  kondisi_khusus: '',
+  tahu_dari: '',
+  notes: '',
+  voucher_code: '',
+})
+
+const whatsappTemplateUrl = computed(() => buildWhatsappUrl(buildInitialBookingWhatsappMessage()))
+
+function openWhatsappTemplate() {
+  window.location.href = whatsappTemplateUrl.value
+}
+
+function isValidTimeFormat(value: string) {
+  if (!/^\d{2}:\d{2}$/.test(value)) return false
+  const parts = value.split(':')
+  if (parts.length !== 2) return false
+  const hour = Number(parts[0])
+  const minute = Number(parts[1])
+  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
+}
+
+function extractApiErrorMessage(apiError: any): string | null {
+  if (!apiError) return null
+
+  if (typeof apiError === 'string') {
+    return apiError
+  }
+
+  if (typeof apiError.detail === 'string') {
+    return apiError.detail
+  }
+
+  if (typeof apiError.error === 'string') {
+    return apiError.error
+  }
+
+  const firstField = Object.keys(apiError)[0]
+  if (!firstField) return null
+
+  const firstValue = apiError[firstField]
+  if (Array.isArray(firstValue) && typeof firstValue[0] === 'string') {
+    return firstValue[0]
+  }
+
+  if (typeof firstValue === 'string') {
+    return firstValue
+  }
+
+  return null
+}
+
+async function continueToFormStepTwo() {
+  errorMessage.value = ''
+  phoneCheckNotice.value = ''
+  const sanitizedPhone = form.no_hp.trim()
+
+  if (!sanitizedPhone) {
+    errorMessage.value = 'Nomor HP wajib diisi.'
+    return
+  }
+
+  if (!/^\d+$/.test(sanitizedPhone)) {
+    errorMessage.value = 'Nomor HP harus berisi angka saja.'
+    return
+  }
+
+  form.no_hp = sanitizedPhone
+  isCheckingPhone.value = true
+
+  try {
+    const { data } = await checkPhoneBooking(sanitizedPhone)
+    hasAvailableVoucher.value = data.has_bookings
+    if (!data.has_bookings) {
+      form.voucher_code = ''
+      phoneCheckNotice.value = 'Nomor HP ini belum punya riwayat booking, jadi voucher belum tersedia.'
+    }
+    currentStep.value = 2
+  } catch {
+    hasAvailableVoucher.value = false
+    form.voucher_code = ''
+    phoneCheckNotice.value = ''
+    currentStep.value = 2
+  } finally {
+    isCheckingPhone.value = false
+  }
+}
+
+function generateConfirmationMessage() {
+  if (!successSummary.value) return ''
+  return buildConfirmationWhatsappMessage(successSummary.value)
+}
+
+function redirectToConfirmationWhatsapp() {
+  redirectingToWhatsapp.value = true
+  const url = buildWhatsappUrl(generateConfirmationMessage())
+  setTimeout(() => {
+    window.location.href = url
+  }, 1200)
+}
+
+async function submitBooking() {
+  errorMessage.value = ''
+  successSummary.value = null
+
+  if (!isValidTimeFormat(form.jam_treatment)) {
+    errorMessage.value = 'Jam treatment harus format HH:MM (contoh 14:30).'
+    return
+  }
+
+  isLoading.value = true
+
+  try {
+    const { data } = await createBooking(form)
+    successSummary.value = {
+      bookingId: data.data.booking_id,
+      nama: form.nama,
+      noHp: form.no_hp,
+      layanan: form.perawatan_pilihan,
+      jadwal: `${form.tgl_treatment} ${form.jam_treatment}`,
+      voucherCode: form.voucher_code,
+    }
+    currentStep.value = 3
+    redirectToConfirmationWhatsapp()
+  } catch (error: any) {
+    const apiError = error?.response?.data
+    errorMessage.value = extractApiErrorMessage(apiError) ?? 'Gagal membuat booking.'
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="min-h-screen bg-linear-to-b from-primary-200/30 via-white to-grey-50">
+    <div class="mx-auto max-w-5xl space-y-6 p-6 md:p-10">
+      <section class="overflow-hidden rounded-[28px] border border-primary-200 bg-white shadow-[0_16px_60px_rgba(40,78,59,0.08)]">
+        <div class="grid gap-6 px-6 py-8 md:grid-cols-[1.4fr_0.8fr] md:px-10 md:py-10">
+          <div class="space-y-4">
+            <div class="inline-flex rounded-full bg-primary-100 px-4 py-1 text-sm font-medium text-primary-800">
+              Booking tanpa login
+            </div>
+            <Typography variant="h3">Reservasi Sènaira Home Spa</Typography>
+            <Typography variant="b2" color="text-grey-600" class="max-w-2xl">
+              Pilih booking via WhatsApp atau isi form website. Setelah submit, customer akan diarahkan ke WhatsApp admin untuk konfirmasi otomatis.
+            </Typography>
+            <div class="grid gap-3 sm:grid-cols-3">
+              <div class="rounded-2xl bg-grey-50 p-4">
+                <Typography variant="s2">1. Pilih metode</Typography>
+                <Typography variant="c1" color="text-grey-500" class="mt-1">WhatsApp atau form website</Typography>
+              </div>
+              <div class="rounded-2xl bg-grey-50 p-4">
+                <Typography variant="s2">2. Isi data</Typography>
+                <Typography variant="c1" color="text-grey-500" class="mt-1">Validasi wajib & loading state</Typography>
+              </div>
+              <div class="rounded-2xl bg-grey-50 p-4">
+                <Typography variant="s2">3. Konfirmasi WA</Typography>
+                <Typography variant="c1" color="text-grey-500" class="mt-1">Ringkasan booking + redirect</Typography>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-3xl bg-primary-800 p-6 text-secondary-200">
+            <Typography variant="h5" color="text-white">Info reservasi</Typography>
+            <ul class="mt-4 space-y-3 text-sm">
+              <li>• Min. reservasi 180K</li>
+              <li>• Belum termasuk biaya transport</li>
+              <li>• Reservasi H-1 s/d 4 jam sebelum perawatan</li>
+              <li>• Jam operasional 09.00-19.00</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <div v-if="currentMode === 'form'" class="grid gap-3 md:grid-cols-3">
+        <div
+          v-for="step in stepCards"
+          :key="step.number"
+          class="rounded-2xl border px-4 py-3"
+          :class="step.active ? 'border-primary-600 bg-primary-50' : 'border-grey-200 bg-white'"
+        >
+          <div class="flex items-center gap-3">
+            <div
+              class="flex size-8 items-center justify-center rounded-full text-sm font-semibold"
+              :class="step.active ? 'bg-primary-800 text-white' : 'bg-grey-100 text-grey-600'"
+            >
+              {{ step.number }}
+            </div>
+            <Typography variant="s2">{{ step.title }}</Typography>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="currentMode === 'landing'" class="grid gap-4 md:grid-cols-2">
+        <div class="space-y-4 rounded-3xl border border-grey-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <div class="flex items-center justify-between gap-3">
+            <Typography variant="h5">Booking via WhatsApp</Typography>
+            <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">Cepat</span>
+          </div>
+          <Typography variant="b3" color="text-grey-500">
+            Cocok kalau customer mau langsung chat admin dengan format pesan reservasi yang sudah rapi.
+          </Typography>
+          <div class="rounded-xl bg-grey-50 p-4 text-sm text-grey-600">
+            Template pesan akan langsung terbuka di WhatsApp.
+          </div>
+          <Button class="w-full" @click="openWhatsappTemplate">Lanjut via WhatsApp</Button>
+        </div>
+
+        <div class="space-y-4 rounded-3xl border border-grey-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <div class="flex items-center justify-between gap-3">
+            <Typography variant="h5">Booking via Form Website</Typography>
+            <span class="rounded-full bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700">2 langkah</span>
+          </div>
+          <Typography variant="b3" color="text-grey-500">
+            Customer isi nomor HP dulu, lalu isi detail booking. Setelah berhasil, sistem kirim ke WhatsApp admin untuk konfirmasi.
+          </Typography>
+          <div class="rounded-xl bg-grey-50 p-4 text-sm text-grey-600">
+            Form lebih nyaman untuk input terstruktur dan validasi otomatis.
+          </div>
+          <Button variant="outline" class="w-full" @click="currentMode = 'form'">Isi Form Website</Button>
+        </div>
+      </div>
+
+      <form
+        v-else-if="currentMode === 'form' && currentStep === 1"
+        class="grid grid-cols-1 gap-5 rounded-3xl border border-grey-200 bg-white p-6 shadow-sm"
+        @submit.prevent="continueToFormStepTwo"
+      >
+        <div class="space-y-1">
+          <Typography variant="h5">Langkah 1 — Masukkan nomor HP</Typography>
+          <Typography variant="b3" color="text-grey-500">
+            Nomor HP dipakai untuk cek riwayat booking dan menampilkan voucher bila tersedia.
+          </Typography>
+        </div>
+
+        <div class="grid gap-2">
+          <Typography variant="label">No. HP <span class="text-red-500">*</span></Typography>
+          <Input v-model="form.no_hp" placeholder="081234567890" required class="h-11" />
+        </div>
+
+        <div v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {{ errorMessage }}
+        </div>
+
+        <div class="flex gap-3">
+          <Button type="button" variant="outline" @click="currentMode = 'landing'">Kembali</Button>
+          <Button type="submit" :disabled="isCheckingPhone">
+            {{ isCheckingPhone ? 'Memeriksa...' : 'Lanjut Isi Data' }}
+          </Button>
+        </div>
+      </form>
+
+      <form
+        v-else-if="currentMode === 'form' && currentStep === 2"
+        class="grid grid-cols-1 gap-5 rounded-3xl border border-grey-200 bg-white p-6 shadow-sm"
+        @submit.prevent="submitBooking"
+      >
+        <div class="space-y-1">
+          <Typography variant="h5">Langkah 2 — Isi detail booking</Typography>
+          <Typography variant="b3" color="text-grey-500">
+            Field bertanda <span class="text-red-500">*</span> wajib diisi sebelum submit.
+          </Typography>
+        </div>
+
+        <div class="rounded-xl bg-grey-50 p-4 text-sm text-grey-600">
+          Nomor HP customer: <strong>{{ form.no_hp }}</strong>
+        </div>
+
+        <div v-if="phoneCheckNotice" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          {{ phoneCheckNotice }}
+        </div>
+
+        <div class="grid gap-5 md:grid-cols-2">
+          <div class="grid gap-2">
+            <Typography variant="label">Nama <span class="text-red-500">*</span></Typography>
+            <Input v-model="form.nama" required class="h-11" />
+          </div>
+
+          <div class="grid gap-2">
+            <Typography variant="label">Kota <span class="text-red-500">*</span></Typography>
+            <Input v-model="form.kota" required class="h-11" />
+          </div>
+        </div>
+
+        <div class="grid gap-2">
+          <Typography variant="label">Alamat <span class="text-red-500">*</span></Typography>
+          <Input v-model="form.alamat" required class="h-11" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="grid gap-2">
+            <Typography variant="label">Tanggal Treatment <span class="text-red-500">*</span></Typography>
+            <Input v-model="form.tgl_treatment" type="date" required class="h-11" />
+          </div>
+          <div class="grid gap-2">
+            <Typography variant="label">Jam Treatment <span class="text-red-500">*</span></Typography>
+            <Input v-model="form.jam_treatment" type="text" inputmode="numeric" placeholder="HH:MM (contoh 14:30)" required class="h-11" />
+          </div>
+        </div>
+
+        <div class="grid gap-2">
+          <Typography variant="label">Perawatan Pilihan <span class="text-red-500">*</span></Typography>
+          <Input v-model="form.perawatan_pilihan" required class="h-11" />
+        </div>
+
+        <div class="grid gap-2">
+          <Typography variant="label">Aromatherapy Oil Pilihan <span class="text-red-500">*</span></Typography>
+          <select
+            v-model="form.aromatherapy_oil"
+            class="h-11 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none"
+            required
+          >
+            <option value="JASMINE">Jasmine</option>
+            <option value="LAVENDER">Lavender</option>
+            <option value="ROSE">Rose</option>
+            <option value="SANDALWOOD">Sandalwood</option>
+          </select>
+        </div>
+
+        <div v-if="hasAvailableVoucher" class="grid gap-2 rounded-2xl border border-primary-200 bg-primary-50/60 p-4">
+          <Typography variant="label">Voucher</Typography>
+          <Input v-model="form.voucher_code" :placeholder="availableVoucherLabel" class="h-11 bg-white" />
+          <Typography variant="c1" color="text-green-600">
+            Voucher ditampilkan karena nomor HP ini punya riwayat booking.
+          </Typography>
+        </div>
+
+        <div class="grid gap-2">
+          <Typography variant="label">Hamil / Pasca Lahiran / Haid / Kondisi Medis</Typography>
+          <Input v-model="form.kondisi_khusus" class="h-11" />
+        </div>
+
+        <div class="grid gap-2">
+          <Typography variant="label">Notes</Typography>
+          <Input v-model="form.notes" placeholder="Catatan tambahan untuk admin" class="h-11" />
+        </div>
+
+        <div class="grid gap-2">
+          <Typography variant="label">Tahu Sènaira dari <span class="text-red-500">*</span></Typography>
+          <Input v-model="form.tahu_dari" required class="h-11" />
+        </div>
+
+        <div v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {{ errorMessage }}
+        </div>
+
+        <div class="flex gap-3">
+          <Button type="button" variant="outline" @click="currentStep = 1">Kembali</Button>
+          <Button type="submit" :disabled="isLoading">
+            {{ isLoading ? 'Menyimpan...' : 'Submit Booking' }}
+          </Button>
+        </div>
+      </form>
+
+      <div v-else-if="currentStep === 3 && successSummary" class="space-y-5 rounded-3xl border border-primary-200 bg-white p-6 shadow-sm">
+        <div class="space-y-1">
+          <Typography variant="h5">Booking Berhasil</Typography>
+          <Typography variant="b3" color="text-grey-500">
+            Berikut ringkasan booking kamu. Sistem sedang mengarahkan ke WhatsApp admin untuk konfirmasi.
+          </Typography>
+        </div>
+
+        <div class="grid gap-3 rounded-2xl bg-grey-50 p-5 text-sm text-grey-700 md:grid-cols-2">
+          <div><strong>ID Booking:</strong> {{ successSummary.bookingId }}</div>
+          <div><strong>Nama:</strong> {{ successSummary.nama }}</div>
+          <div><strong>No. HP:</strong> {{ successSummary.noHp }}</div>
+          <div><strong>Layanan:</strong> {{ successSummary.layanan }}</div>
+          <div class="md:col-span-2"><strong>Jadwal:</strong> {{ successSummary.jadwal }}</div>
+          <div v-if="successSummary.voucherCode" class="md:col-span-2"><strong>Voucher:</strong> {{ successSummary.voucherCode }}</div>
+        </div>
+
+        <p class="rounded-xl bg-primary-50 px-4 py-3 text-sm text-primary-800">
+          {{ redirectingToWhatsapp ? 'Mengalihkan ke WhatsApp...' : 'Klik tombol di bawah jika belum teralihkan.' }}
+        </p>
+
+        <Button @click="redirectToConfirmationWhatsapp">Kirim Konfirmasi ke WhatsApp</Button>
+      </div>
+    </div>
+  </div>
+</template>

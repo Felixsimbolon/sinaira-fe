@@ -11,6 +11,7 @@ export function createTherapist(payload: {
   email: string
   license_number?: string
   specialization?: string
+  address?: string
   years_experience?: number
   consultation_rate?: number
   is_active?: boolean
@@ -31,6 +32,7 @@ export function updateTherapist(
     email: string
     license_number: string
     specialization: string
+    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean

@@ -88,6 +88,10 @@ function goEdit() {
           <Typography variant="label" color="text-grey-500">Spesialisasi</Typography>
           <Typography variant="b2">{{ therapist.specialization || '—' }}</Typography>
         </div>
+        <div class="md:col-span-2">
+          <Typography variant="label" color="text-grey-500">Alamat</Typography>
+          <Typography variant="b2">{{ therapist.address || '—' }}</Typography>
+        </div>
         <div>
           <Typography variant="label" color="text-grey-500">Tahun Pengalaman</Typography>
           <Typography variant="b2">{{ therapist.years_experience ?? '—' }}</Typography>
