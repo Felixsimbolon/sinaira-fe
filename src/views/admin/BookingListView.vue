@@ -78,6 +78,10 @@ onMounted(fetchBookings)
         <option value="">Semua Status</option>
         <option value="PENDING">Pending</option>
         <option value="CONFIRMED">Confirmed</option>
+        <option value="PAID">Paid</option>
+        <option value="ASSIGNED">Assigned</option>
+        <option value="CHECKED_IN">Checked In</option>
+        <option value="CHECKED_OUT">Checked Out</option>
         <option value="CANCELLED">Cancelled</option>
         <option value="COMPLETED">Completed</option>
       </select>

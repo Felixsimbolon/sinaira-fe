@@ -1,6 +1,7 @@
 export type BookingStatus =
   | 'PENDING'
   | 'CONFIRMED'
+  | 'PAID'
   | 'ASSIGNED'
   | 'CHECKED_IN'
   | 'CHECKED_OUT'
@@ -10,6 +11,7 @@ export type BookingStatus =
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   PENDING: 'Pending',
   CONFIRMED: 'Dikonfirmasi',
+  PAID: 'Sudah Dibayar',
   ASSIGNED: 'Terapis Ditugaskan',
   CHECKED_IN: 'Checked-in',
   CHECKED_OUT: 'Checked-out',
@@ -19,7 +21,8 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
 
 export const BOOKING_STATUS_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['ASSIGNED', 'CANCELLED'],
+  CONFIRMED: ['PAID', 'CANCELLED'],
+  PAID: ['ASSIGNED', 'CANCELLED'],
   ASSIGNED: ['CHECKED_IN', 'CANCELLED'],
   CHECKED_IN: ['CHECKED_OUT'],
   CHECKED_OUT: ['COMPLETED'],
@@ -74,6 +77,8 @@ export interface BookingDetail {
   tgl_treatment: string
   jam_treatment: string
   perawatan_pilihan: string
+  harga?: string | number | null
+  total_pembayaran?: string | number | null
   aromatherapy_oil: string
   kondisi_khusus: string
   tahu_dari: string
