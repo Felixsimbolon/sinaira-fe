@@ -31,12 +31,12 @@ export function getResolvedTimetable(therapistId: number, params: { start_date: 
 }
 
 export function getWeeklyAvailability(therapistId: number) {
-  return apiClient.get<ListResponse<WeeklyScheduleSlot>>(`/api/admin/therapists/${therapistId}/weekly-availability/`)
+  return apiClient.get<ListResponse<WeeklyScheduleSlot>>(`/api/admin/therapists/${therapistId}/weekly-schedule/`)
 }
 
 export function createWeeklyAvailability(therapistId: number, payload: WeeklyAvailabilityPayload) {
   return apiClient.post<MutationResponse<WeeklyScheduleSlot>>(
-    `/api/admin/therapists/${therapistId}/weekly-availability/`,
+    `/api/admin/therapists/${therapistId}/weekly-schedule/`,
     payload,
   )
 }
@@ -47,13 +47,13 @@ export function updateWeeklyAvailability(
   payload: Partial<WeeklyAvailabilityPayload>,
 ) {
   return apiClient.patch<MutationResponse<WeeklyScheduleSlot>>(
-    `/api/admin/therapists/${therapistId}/weekly-availability/${slotId}/`,
+    `/api/admin/therapists/${therapistId}/weekly-schedule/${slotId}/`,
     payload,
   )
 }
 
 export function deleteWeeklyAvailability(therapistId: number, slotId: number) {
-  return apiClient.delete<MessageResponse>(`/api/admin/therapists/${therapistId}/weekly-availability/${slotId}/`)
+  return apiClient.delete<MessageResponse>(`/api/admin/therapists/${therapistId}/weekly-schedule/${slotId}/`)
 }
 
 export function getDateOverrides(therapistId: number, params: { start_date: string; end_date: string }) {
