@@ -27,6 +27,7 @@ import {
   Star,
   BarChart3,
   LogOut,
+  Sparkles,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -41,6 +42,7 @@ const sidebarMenu = [
       { title: 'Akun', icon: Users, to: '/admin/accounts' },
       { title: 'Terapis', icon: UserCog, to: '/admin/therapists' },
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
+      { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
       { title: 'Inventori', icon: Package, to: '/admin/inventory' },
       { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests' },
     ],
@@ -75,6 +77,7 @@ const filteredSidebarMenu = computed(() => {
       '/admin', // dashboard
       '/admin/accounts',
       '/admin/therapists',
+      '/admin/layanan',
       '/admin/membership',
       '/admin/promo',
       '/admin/reports',

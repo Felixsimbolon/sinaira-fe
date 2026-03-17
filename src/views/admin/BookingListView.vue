@@ -24,6 +24,7 @@ const bookings = ref<BookingListItem[]>([])
 const filters = reactive({
   search: '',
   status: '',
+  kota: '',
   tgl_treatment: '',
   ordering: '-tgl_treatment',
 })
@@ -36,6 +37,7 @@ async function fetchBookings() {
     const { data } = await getAdminBookings({
       search: filters.search || undefined,
       status: filters.status || undefined,
+      kota: filters.kota || undefined,
       tgl_treatment: filters.tgl_treatment || undefined,
       ordering: filters.ordering || undefined,
     })
@@ -67,7 +69,7 @@ onMounted(fetchBookings)
       </Typography>
     </div>
 
-    <div class="rounded-lg border bg-white p-4 grid grid-cols-1 gap-3 md:grid-cols-5">
+    <div class="rounded-lg border bg-white p-4 grid grid-cols-1 gap-3 md:grid-cols-6">
       <Input v-model="filters.search" placeholder="Cari nama / no hp / ID" class="md:col-span-2" />
       <select
         v-model="filters.status"
@@ -78,6 +80,15 @@ onMounted(fetchBookings)
         <option value="CONFIRMED">Confirmed</option>
         <option value="CANCELLED">Cancelled</option>
         <option value="COMPLETED">Completed</option>
+      </select>
+      <select
+        v-model="filters.kota"
+        class="h-10 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none"
+      >
+        <option value="">Semua Kota</option>
+        <option value="Serang">Serang</option>
+        <option value="Cilegon">Cilegon</option>
+        <option value="Batam">Batam</option>
       </select>
       <Input v-model="filters.tgl_treatment" type="date" />
       <Button @click="fetchBookings">Terapkan</Button>

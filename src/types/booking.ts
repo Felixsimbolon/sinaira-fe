@@ -1,9 +1,37 @@
-export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+export type BookingStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'ASSIGNED'
+  | 'CHECKED_IN'
+  | 'CHECKED_OUT'
+  | 'CANCELLED'
+  | 'COMPLETED'
+
+export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  PENDING: 'Pending',
+  CONFIRMED: 'Dikonfirmasi',
+  ASSIGNED: 'Terapis Ditugaskan',
+  CHECKED_IN: 'Checked-in',
+  CHECKED_OUT: 'Checked-out',
+  CANCELLED: 'Dibatalkan',
+  COMPLETED: 'Selesai',
+}
+
+export const BOOKING_STATUS_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['ASSIGNED', 'CANCELLED'],
+  ASSIGNED: ['CHECKED_IN', 'CANCELLED'],
+  CHECKED_IN: ['CHECKED_OUT'],
+  CHECKED_OUT: ['COMPLETED'],
+  CANCELLED: [],
+  COMPLETED: [],
+}
 
 export interface BookingCreatePayload {
   nama: string
   alamat: string
   kota: string
+  kode_pos?: string
   no_hp: string
   tgl_treatment: string
   jam_treatment: string
@@ -41,6 +69,7 @@ export interface BookingDetail {
   nama: string
   alamat: string
   kota: string
+  kode_pos?: string
   no_hp: string
   tgl_treatment: string
   jam_treatment: string
@@ -54,4 +83,18 @@ export interface BookingDetail {
   voucher_code?: string
   created_at: string
   updated_at: string
+}
+
+export interface BookingChangeLogEntry {
+  id: number
+  field_name: string
+  old_value: string | null
+  new_value: string | null
+  changed_by: TherapistInfo | null
+  changed_at: string
+}
+
+export interface BookingChangeLogResponse {
+  count: number
+  results: BookingChangeLogEntry[]
 }

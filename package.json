@@ -1,4 +1,4 @@
- {
+{
   "name": "sinaira-fe",
   "version": "0.0.0",
   "private": true,
@@ -20,6 +20,7 @@
     "axios": "^1.13.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "leaflet": "^1.9.4",
     "lucide-vue-next": "^0.576.0",
     "pinia": "^3.0.4",
     "reka-ui": "^2.9.0",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.2.0",
     "@tsconfig/node24": "^24.0.4",
+    "@types/leaflet": "^1.9.21",
     "@types/node": "^24.11.0",
     "@vitejs/plugin-vue": "^6.0.4",
     "@vue/eslint-config-typescript": "^14.6.0",
