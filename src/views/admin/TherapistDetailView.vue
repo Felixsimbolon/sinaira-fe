@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { Therapist } from '@/types/therapist'
+import type { TherapistBookingListItem } from '@/types/booking'
 import { geocodeTherapistById, getTherapistById } from '@/api/therapists'
+import { getAdminTherapistBookings } from '@/api/booking'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import TimetableTerapis from '@/components/therapists/TimetableTerapis.vue'
@@ -13,11 +15,13 @@ const route = useRoute()
 const router = useRouter()
 
 const therapist = ref<Therapist | null>(null)
+const assignedBookings = ref<TherapistBookingListItem[]>([])
 const isLoading = ref(true)
 const isGeocoding = ref(false)
 const errorMessage = ref('')
 const actionSuccessMessage = ref('')
 const actionErrorMessage = ref('')
+const hasAssignedBookings = computed(() => assignedBookings.value.length > 0)
 
 const id = Number(route.params.id)
 
@@ -30,9 +34,23 @@ async function fetchTherapist() {
   }
 }
 
+async function fetchAssignedBookings() {
+  if (!therapist.value) return
+  try {
+    const { data } = await getAdminTherapistBookings(therapist.value.id)
+    assignedBookings.value = data
+  } catch {
+    // diam saja; kalau gagal kita tampilkan pesan simple di UI
+    assignedBookings.value = []
+  }
+}
+
 onMounted(async () => {
   try {
     await fetchTherapist()
+    if (therapist.value) {
+      await fetchAssignedBookings()
+    }
   } finally {
     isLoading.value = false
   }
@@ -174,6 +192,37 @@ function goEdit() {
         <div>
           <Typography variant="label" color="text-grey-500">Diperbarui</Typography>
           <Typography variant="b2">{{ therapist.updated_at || '—' }}</Typography>
+        </div>
+      </div>
+
+      <!-- Bookings assigned to this therapist -->
+      <div class="pt-4 border-t space-y-2">
+        <Typography variant="h5">Booking yang Di-assign</Typography>
+        <Typography v-if="!hasAssignedBookings" variant="b3" color="text-grey-500">
+          Belum ada booking yang di-assign ke terapis ini.
+        </Typography>
+        <div v-else class="space-y-2">
+          <div
+            v-for="booking in assignedBookings"
+            :key="booking.booking_id"
+            class="flex items-center justify-between rounded-lg border border-grey-200 px-3 py-2 text-sm"
+          >
+            <div>
+              <div class="font-medium text-grey-900">
+                {{ booking.nama }} — {{ booking.perawatan_pilihan }}
+              </div>
+              <div class="text-xs text-grey-600">
+                {{ booking.jadwal }} · {{ booking.status.replace(/_/g, ' ') }}
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              @click="router.push({ name: 'admin-bookings-detail', params: { bookingId: booking.booking_id } })"
+            >
+              Lihat Booking
+            </Button>
+          </div>
         </div>
       </div>
     </div>

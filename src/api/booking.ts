@@ -127,6 +127,10 @@ export function getTherapistBookings() {
   return apiClient.get<TherapistBookingListItem[]>('/api/therapist/bookings/')
 }
 
+export function getAdminTherapistBookings(therapistId: number) {
+  return apiClient.get<TherapistBookingListItem[]>(`/api/admin/therapists/${therapistId}/bookings/`)
+}
+
 export function getTherapistBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/therapist/bookings/${bookingId}/`)
 }
