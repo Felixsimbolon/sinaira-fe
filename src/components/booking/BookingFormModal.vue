@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Typography from '@/components/common/Typography.vue'
 import { adminCreateBooking, parseWhatsappMessage } from '@/api/booking'
+import { extractApiErrorMessage } from '@/lib/apiError'
+import { buildCreateBookingPayload } from '@/lib/bookingPayload'
 import type { BookingCreatePayload } from '@/types/booking'
 
 const props = defineProps<{ open: boolean }>()
@@ -48,6 +50,8 @@ const successMessage = ref('')
 const form = reactive<BookingCreatePayload>({
   nama: '',
   alamat: '',
+  kelurahan: '',
+  kecamatan: '',
   kota: '',
   no_hp: '',
   tgl_treatment: '',
@@ -63,6 +67,8 @@ const form = reactive<BookingCreatePayload>({
 const isFormDirty = computed(() =>
   form.nama !== '' ||
   form.alamat !== '' ||
+  form.kelurahan !== '' ||
+  form.kecamatan !== '' ||
   form.kota !== '' ||
   form.no_hp !== '' ||
   form.tgl_treatment !== '' ||
@@ -84,6 +90,8 @@ function resetState() {
   Object.assign(form, {
     nama: '',
     alamat: '',
+    kelurahan: '',
+    kecamatan: '',
     kota: '',
     no_hp: '',
     tgl_treatment: '',
@@ -195,7 +203,7 @@ async function handleSubmit() {
   isSubmitting.value = true
 
   try {
-    await adminCreateBooking(form)
+    await adminCreateBooking(buildCreateBookingPayload(form))
     successMessage.value = 'Booking berhasil dibuat!'
     emit('created')
     setTimeout(() => {
@@ -203,22 +211,7 @@ async function handleSubmit() {
       emit('update:open', false)
     }, 800)
   } catch (error: any) {
-    const apiError = error?.response?.data
-    if (typeof apiError === 'string') {
-      errorMessage.value = apiError
-    } else if (apiError?.detail) {
-      errorMessage.value = apiError.detail
-    } else if (apiError?.error) {
-      errorMessage.value = apiError.error
-    } else {
-      const firstKey = apiError ? Object.keys(apiError)[0] : null
-      if (firstKey) {
-        const val = apiError[firstKey]
-        errorMessage.value = Array.isArray(val) ? val[0] : String(val)
-      } else {
-        errorMessage.value = 'Gagal membuat booking.'
-      }
-    }
+    errorMessage.value = extractApiErrorMessage(error, 'Gagal membuat booking.')
   } finally {
     isSubmitting.value = false
   }
@@ -273,6 +266,17 @@ watch(() => props.open, (val) => {
           <div class="grid gap-2">
             <Typography variant="label">Alamat <span class="text-red-500">*</span></Typography>
             <Input v-model="form.alamat" required class="h-11" />
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="grid gap-2">
+              <Typography variant="label">Kelurahan</Typography>
+              <Input v-model="form.kelurahan" class="h-11" />
+            </div>
+            <div class="grid gap-2">
+              <Typography variant="label">Kecamatan</Typography>
+              <Input v-model="form.kecamatan" class="h-11" />
+            </div>
           </div>
 
           <div class="grid gap-2">

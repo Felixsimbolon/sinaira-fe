@@ -10,7 +10,11 @@ export type BookingStatus =
 export interface BookingCreatePayload {
   nama: string
   alamat: string
+  kelurahan?: string
+  kecamatan?: string
   kota: string
+  latitude?: number | string
+  longitude?: number | string
   no_hp: string
   tgl_treatment: string
   jam_treatment: string
@@ -62,7 +66,11 @@ export interface BookingDetail {
   booking_id: string
   nama: string
   alamat: string
+  kelurahan?: string
+  kecamatan?: string
   kota: string
+  latitude?: number | string | null
+  longitude?: number | string | null
   no_hp: string
   tgl_treatment: string
   jam_treatment: string
@@ -76,4 +84,34 @@ export interface BookingDetail {
   voucher_code?: string
   created_at: string
   updated_at: string
+}
+
+export interface TherapistDistanceItem {
+  id: number
+  name: string
+  username: string
+  kota: string
+  kelurahan?: string
+  kecamatan?: string
+  distance_km: number
+}
+
+export interface BookingChangeLogActor {
+  id: number
+  username: string
+  name: string
+}
+
+export interface BookingChangeLogItem {
+  id: number
+  field_name: string
+  old_value: string | null
+  new_value: string | null
+  changed_by: BookingChangeLogActor | null
+  changed_at: string
+}
+
+export interface BookingChangeLogResponse {
+  count: number
+  results: BookingChangeLogItem[]
 }

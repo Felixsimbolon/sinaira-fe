@@ -3,29 +3,58 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { Therapist } from '@/types/therapist'
-import { getTherapistById } from '@/api/therapists'
+import { geocodeTherapistById, getTherapistById } from '@/api/therapists'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
+import TimetableTerapis from '@/components/therapists/TimetableTerapis.vue'
+import { extractApiErrorMessage } from '@/lib/apiError'
 
 const route = useRoute()
 const router = useRouter()
 
 const therapist = ref<Therapist | null>(null)
 const isLoading = ref(true)
+const isGeocoding = ref(false)
 const errorMessage = ref('')
+const actionSuccessMessage = ref('')
+const actionErrorMessage = ref('')
 
 const id = Number(route.params.id)
 
-onMounted(async () => {
+async function fetchTherapist() {
   try {
     const { data } = await getTherapistById(id)
     therapist.value = data
   } catch {
     errorMessage.value = 'Gagal memuat detail terapis.'
+  }
+}
+
+onMounted(async () => {
+  try {
+    await fetchTherapist()
   } finally {
     isLoading.value = false
   }
 })
+
+async function handleGeocodeUlang() {
+  if (!therapist.value) return
+
+  actionSuccessMessage.value = ''
+  actionErrorMessage.value = ''
+  isGeocoding.value = true
+
+  try {
+    const { data } = await geocodeTherapistById(id)
+    therapist.value = data
+    actionSuccessMessage.value = 'Koordinat terapis berhasil diperbarui.'
+  } catch (error: any) {
+    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal geocode ulang terapis.')
+  } finally {
+    isGeocoding.value = false
+  }
+}
 
 function goBack() {
   router.push({ name: 'admin-therapists' })
@@ -64,6 +93,26 @@ function goEdit() {
     </div>
 
     <div v-else-if="therapist" class="bg-white border rounded-lg p-6 space-y-4">
+      <div
+        v-if="actionSuccessMessage"
+        class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
+      >
+        {{ actionSuccessMessage }}
+      </div>
+
+      <div
+        v-if="actionErrorMessage"
+        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      >
+        {{ actionErrorMessage }}
+      </div>
+
+      <div class="flex justify-end">
+        <Button type="button" variant="outline" :disabled="isGeocoding" @click="handleGeocodeUlang">
+          {{ isGeocoding ? 'Memproses...' : 'Geocode Ulang' }}
+        </Button>
+      </div>
+
       <div>
         <Typography variant="label" color="text-grey-500">Nama Lengkap</Typography>
         <Typography variant="b2">{{ therapist.name }}</Typography>
@@ -77,6 +126,10 @@ function goEdit() {
         <div>
           <Typography variant="label" color="text-grey-500">Email</Typography>
           <Typography variant="b2">{{ therapist.email }}</Typography>
+        </div>
+        <div>
+          <Typography variant="label" color="text-grey-500">No. HP</Typography>
+          <Typography variant="b2">{{ therapist.no_hp || '—' }}</Typography>
         </div>
         <div>
           <Typography variant="label" color="text-grey-500">Nomor Lisensi</Typography>
@@ -124,6 +177,8 @@ function goEdit() {
         </div>
       </div>
     </div>
+
+    <TimetableTerapis v-if="therapist" :therapist-id="therapist.id" />
   </div>
 </template>
 

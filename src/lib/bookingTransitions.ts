@@ -56,5 +56,5 @@ export function getAllowedStatusTransitions(
 }
 
 export function canAssignTherapist(role: AuthRole, currentStatus: BookingStatus) {
-  return isAdminLikeRole(role) && currentStatus === 'CONFIRMED'
+  return isAdminLikeRole(role) && (currentStatus === 'CONFIRMED' || currentStatus === 'ASSIGNED')
 }

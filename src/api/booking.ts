@@ -1,11 +1,13 @@
 import apiClient from './client'
 import type {
+  BookingChangeLogResponse,
   BookingCreatePayload,
   BookingDetail,
   BookingListItem,
   BookingStatus,
   PhoneBookingCheck,
   TherapistBookingListItem,
+  TherapistDistanceItem,
   TherapistInfo,
 } from '@/types/booking'
 
@@ -38,6 +40,22 @@ interface AdminBookingListResponse {
   results: BookingListItem[]
 }
 
+interface GeocodeBookingResponse {
+  message: string
+  data: {
+    latitude: number
+    longitude: number
+  }
+}
+
+interface TherapistsByDistanceResponse {
+  message: string
+  data: {
+    booking_id: string
+    results: TherapistDistanceItem[]
+  }
+}
+
 export interface BookingQueryParams {
   search?: string
   status?: string
@@ -63,6 +81,10 @@ export function getAdminBookings(params: BookingQueryParams = {}) {
 
 export function getAdminBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/admin/bookings/${bookingId}/`)
+}
+
+export function updateAdminBookingFull(bookingId: string, payload: BookingCreatePayload) {
+  return apiClient.put<BookingDetail>(`/api/admin/bookings/${bookingId}/`, payload)
 }
 
 export interface ParseWhatsappResponse {
@@ -113,4 +135,25 @@ export function updateTherapistBookingStatus(bookingId: string, status: 'CHECKED
   return apiClient.patch<BookingStatusUpdateResponse>(`/api/therapist/bookings/${bookingId}/status/`, {
     status,
   })
+}
+
+export function geocodeBookingAddress(payload: {
+  alamat: string
+  kelurahan?: string
+  kecamatan?: string
+  kota: string
+}) {
+  return apiClient.post<GeocodeBookingResponse>('/api/admin/bookings/geocode/', payload)
+}
+
+export function getTherapistsByDistance(bookingId: string) {
+  return apiClient.get<TherapistsByDistanceResponse>(`/api/admin/bookings/${bookingId}/therapists-by-distance/`)
+}
+
+export function geocodeBookingById(bookingId: string) {
+  return apiClient.post<GeocodeBookingResponse>(`/api/admin/bookings/${bookingId}/geocode/`)
+}
+
+export function getBookingChangeLogs(bookingId: string) {
+  return apiClient.get<BookingChangeLogResponse>(`/api/admin/bookings/${bookingId}/change-logs/`)
 }
