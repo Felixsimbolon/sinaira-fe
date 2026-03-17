@@ -3,6 +3,8 @@ import type {
   BookingCreatePayload,
   BookingDetail,
   BookingListItem,
+  BookingStatus,
+  BookingChangeLogResponse,
   PhoneBookingCheck,
 } from '@/types/booking'
 
@@ -21,6 +23,7 @@ interface AdminBookingListResponse {
 export interface BookingQueryParams {
   search?: string
   status?: string
+  kota?: string
   tgl_treatment?: string
   tgl_treatment_from?: string
   tgl_treatment_to?: string
@@ -43,4 +46,12 @@ export function getAdminBookings(params: BookingQueryParams = {}) {
 
 export function getAdminBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/admin/bookings/${bookingId}/`)
+}
+
+export function updateAdminBookingStatus(bookingId: string, status: BookingStatus) {
+  return apiClient.patch<{ status: BookingStatus }>(`/api/admin/bookings/${bookingId}/status/`, { status })
+}
+
+export function getBookingChangeLogs(bookingId: string) {
+  return apiClient.get<BookingChangeLogResponse>(`/api/admin/bookings/${bookingId}/change-logs/`)
 }
