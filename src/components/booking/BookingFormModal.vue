@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Typography from '@/components/common/Typography.vue'
 import { adminCreateBooking, parseWhatsappMessage } from '@/api/booking'
+import { getLayananList } from '@/api/layanan'
+import type { Layanan } from '@/types/layanan'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import { buildCreateBookingPayload } from '@/lib/bookingPayload'
 import type { BookingCreatePayload } from '@/types/booking'
@@ -64,6 +66,55 @@ const form = reactive<BookingCreatePayload>({
   voucher_code: '',
 })
 
+// ── Layanan options ───────────────────────────────────────────────
+const layananOptions = ref<Layanan[]>([])
+const selectedLayananIds = ref<Set<string>>(new Set())
+const isLoadingLayanan = ref(false)
+
+async function fetchLayanan() {
+  if (layananOptions.value.length) return
+  isLoadingLayanan.value = true
+  try {
+    const { data } = await getLayananList({ is_active: true })
+    layananOptions.value = data
+  } catch {
+    // silently fail — user can still type manually
+  } finally {
+    isLoadingLayanan.value = false
+  }
+}
+
+function toggleLayanan(layanan: Layanan) {
+  const ids = new Set(selectedLayananIds.value)
+  if (ids.has(layanan.id)) {
+    ids.delete(layanan.id)
+  } else {
+    ids.add(layanan.id)
+  }
+  selectedLayananIds.value = ids
+  syncPerawatanFromCheckboxes()
+}
+
+function syncPerawatanFromCheckboxes() {
+  const names = layananOptions.value
+    .filter((l) => selectedLayananIds.value.has(l.id))
+    .map((l) => l.nama)
+  form.perawatan_pilihan = names.join(', ')
+}
+
+function autoCheckFromText(text: string) {
+  if (!text || !layananOptions.value.length) return
+  const lower = text.toLowerCase()
+  const ids = new Set<string>()
+  for (const l of layananOptions.value) {
+    if (lower.includes(l.nama.toLowerCase())) {
+      ids.add(l.id)
+    }
+  }
+  selectedLayananIds.value = ids
+  if (ids.size > 0) syncPerawatanFromCheckboxes()
+}
+
 const isFormDirty = computed(() =>
   form.nama !== '' ||
   form.alamat !== '' ||
@@ -87,6 +138,7 @@ function resetState() {
   isSubmitting.value = false
   errorMessage.value = ''
   successMessage.value = ''
+  selectedLayananIds.value = new Set()
   Object.assign(form, {
     nama: '',
     alamat: '',
@@ -132,7 +184,10 @@ async function handleParse() {
     if (data.alamat) form.alamat = data.alamat
     if (data.kota) form.kota = data.kota
     if (data.no_hp) form.no_hp = data.no_hp
-    if (data.perawatan_pilihan) form.perawatan_pilihan = data.perawatan_pilihan
+    if (data.perawatan_pilihan) {
+      form.perawatan_pilihan = data.perawatan_pilihan
+      autoCheckFromText(data.perawatan_pilihan)
+    }
     if (data.kondisi_khusus) form.kondisi_khusus = data.kondisi_khusus
     if (data.tahu_dari) form.tahu_dari = data.tahu_dari
 
@@ -217,9 +272,9 @@ async function handleSubmit() {
   }
 }
 
-// Reset state when dialog closes externally
 watch(() => props.open, (val) => {
-  if (!val) resetState()
+  if (val) fetchLayanan()
+  else resetState()
 })
 </script>
 
@@ -304,7 +359,31 @@ watch(() => props.open, (val) => {
 
           <div class="grid gap-2">
             <Typography variant="label">Perawatan Pilihan <span class="text-red-500">*</span></Typography>
-            <Input v-model="form.perawatan_pilihan" required class="h-11" />
+            <div v-if="isLoadingLayanan" class="text-xs text-grey-400 py-2">Memuat layanan...</div>
+            <div v-else-if="layananOptions.length" class="rounded-lg border border-grey-200 bg-white p-3 max-h-48 overflow-y-auto space-y-1">
+              <label
+                v-for="l in layananOptions"
+                :key="l.id"
+                class="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm cursor-pointer transition-colors hover:bg-grey-50"
+                :class="selectedLayananIds.has(l.id) ? 'bg-primary-50' : ''"
+              >
+                <input
+                  type="checkbox"
+                  :checked="selectedLayananIds.has(l.id)"
+                  class="h-4 w-4 rounded border-grey-300 text-primary-600 focus:ring-primary-500"
+                  @change="toggleLayanan(l)"
+                />
+                <span class="flex-1 text-grey-800">{{ l.nama }}</span>
+                <span class="text-xs text-grey-400">{{ l.durasi_menit }} mnt</span>
+              </label>
+            </div>
+            <div v-else class="text-xs text-grey-400 py-1">Tidak ada layanan tersedia.</div>
+            <Input
+              v-model="form.perawatan_pilihan"
+              placeholder="Atau ketik manual..."
+              class="h-9 text-xs"
+              @input="autoCheckFromText(form.perawatan_pilihan)"
+            />
           </div>
 
           <div class="grid gap-2">
