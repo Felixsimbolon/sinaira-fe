@@ -20,8 +20,28 @@ const apiClient = axios.create({
   },
 })
 
+function isPublicEndpoint(url: string, method: string) {
+  const normalizedMethod = method.toLowerCase()
+
+  if (url === '/api/auth/login/' && normalizedMethod === 'post') return true
+  if (url === '/api/auth/token/refresh/' && normalizedMethod === 'post') return true
+
+  if (url === '/api/reviews/context/' && normalizedMethod === 'get') return true
+  if (url === '/api/reviews/' && normalizedMethod === 'post') return true
+
+  return false
+}
+
 // ── Request interceptor: attach Bearer token ─────────────────────────
 apiClient.interceptors.request.use((config) => {
+  const url = config.url ?? ''
+  const method = config.method ?? 'get'
+
+  if (isPublicEndpoint(url, method)) {
+    if (config.headers?.Authorization) {
+      delete config.headers.Authorization
+    }
+  }
   const requestUrl = `${config.baseURL ?? ''}${config.url ?? ''}`
   const isPublicBookingEndpoint = /\/api\/bookings(\/|\?|$)/i.test(requestUrl)
 
