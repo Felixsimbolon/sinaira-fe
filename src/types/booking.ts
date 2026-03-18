@@ -22,7 +22,7 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
 export const BOOKING_STATUS_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PAID', 'CANCELLED'],
-  PAID: ['ASSIGNED', 'CANCELLED'],
+  PAID: ['CANCELLED'],
   ASSIGNED: ['CHECKED_IN', 'CANCELLED'],
   CHECKED_IN: ['CHECKED_OUT'],
   CHECKED_OUT: ['COMPLETED'],

@@ -25,8 +25,20 @@ interface ResolvedTimetableResponse {
   data: ResolvedTimetableData
 }
 
-export function getTherapists() {
-  return apiClient.get<Therapist[]>('/api/therapists/')
+function normalizeListData<T>(data: T[] | ListResponse<T>): T[] {
+  if (Array.isArray(data)) {
+    return data
+  }
+  return Array.isArray(data?.results) ? data.results : []
+}
+
+export async function getTherapists() {
+  const response = await apiClient.get<Therapist[] | ListResponse<Therapist>>('/api/therapists/')
+
+  return {
+    ...response,
+    data: normalizeListData(response.data),
+  }
 }
 
 export function createTherapist(payload: {
