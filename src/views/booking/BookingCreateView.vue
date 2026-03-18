@@ -34,6 +34,8 @@ const hasAvailableVoucher = ref(false)
 const availableVoucherLabel = ref('LOYALTY-10')
 const layananOptions = ref<Layanan[]>([])
 const selectedLayananNames = ref<string[]>([])
+const selectedReferralSources = ref<string[]>([])
+const referralOtherText = ref('')
 const addressSuggestions = ref<Array<{
   display_name: string
   lat: string
@@ -52,6 +54,50 @@ let addressSearchDebounce: ReturnType<typeof setTimeout> | null = null
 const BOOKING_SUBMITTED_STATE_KEY = 'senaira_booking_submitted_state_v1'
 const BOOKING_SUBMITTED_STATE_MAX_AGE_MS = 30 * 60 * 1000
 const MINIMUM_BOOKING_TOTAL = 180000
+const TREATMENT_TIME_SLOTS = [
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '12:00',
+  '12:30',
+  '13:00',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
+  '17:00',
+  '17:30',
+  '18:00',
+  '18:30',
+  '19:00',
+]
+const REFERRAL_OPTIONS = ['Instagram', 'Teman', 'Keluarga', 'Lainnya'] as const
+
+function formatDateForInput(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function getTodayAndMaxBookingDate(): { today: string; maxBookingDate: string } {
+  const todayDate = new Date()
+  const maxDate = new Date(todayDate)
+  maxDate.setFullYear(maxDate.getFullYear() + 1)
+
+  return {
+    today: formatDateForInput(todayDate),
+    maxBookingDate: formatDateForInput(maxDate),
+  }
+}
+
+const { today: minBookingDate, maxBookingDate } = getTodayAndMaxBookingDate()
 
 interface PersistedSubmittedState {
   summary: {
@@ -138,6 +184,8 @@ function resetBookingFormState() {
   form.notes = ''
   form.voucher_code = ''
   selectedLayananNames.value = []
+  selectedReferralSources.value = []
+  referralOtherText.value = ''
   addressSuggestions.value = []
   showAddressSuggestions.value = false
   successSummary.value = null
@@ -180,6 +228,38 @@ function normalizeTimeValue(value: string): string | null {
   const mm = String(minute).padStart(2, '0')
   const ss = String(second).padStart(2, '0')
   return `${hh}:${mm}:${ss}`
+}
+
+function syncTahuDari() {
+  const selected = [...selectedReferralSources.value]
+  const selectedWithoutOther = selected.filter((item) => item !== 'Lainnya')
+  const otherText = referralOtherText.value.trim()
+
+  if (selected.includes('Lainnya') && otherText) {
+    selectedWithoutOther.push(`Lainnya: ${otherText}`)
+  } else if (selected.includes('Lainnya')) {
+    selectedWithoutOther.push('Lainnya')
+  }
+
+  form.tahu_dari = selectedWithoutOther.join(', ')
+}
+
+function toggleReferralOption(option: (typeof REFERRAL_OPTIONS)[number]) {
+  const current = new Set(selectedReferralSources.value)
+
+  if (current.has(option)) {
+    current.delete(option)
+  } else {
+    current.add(option)
+  }
+
+  selectedReferralSources.value = Array.from(current)
+
+  if (!selectedReferralSources.value.includes('Lainnya')) {
+    referralOtherText.value = ''
+  }
+
+  syncTahuDari()
 }
 
 function formatLayananOptionLabel(layanan: Layanan): string {
@@ -404,6 +484,23 @@ async function submitBooking() {
 
   if (!selectedLayananNames.value.length) {
     errorMessage.value = 'Pilih minimal satu layanan.'
+    return
+  }
+
+  syncTahuDari()
+
+  if (!(form.tahu_dari ?? '').trim()) {
+    errorMessage.value = 'Pilih minimal satu sumber info Sènaira.'
+    return
+  }
+
+  if (form.tgl_treatment < minBookingDate) {
+    errorMessage.value = 'Tanggal treatment tidak boleh di masa lalu.'
+    return
+  }
+
+  if (form.tgl_treatment > maxBookingDate) {
+    errorMessage.value = 'Tanggal treatment maksimal 1 tahun dari hari ini.'
     return
   }
 
@@ -658,19 +755,28 @@ async function submitBooking() {
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div class="grid gap-2">
             <Typography variant="label">Tanggal Treatment <span class="text-red-500">*</span></Typography>
-            <Input v-model="form.tgl_treatment" type="date" required class="h-11" />
-          </div>
-          <div class="grid gap-2">
-            <Typography variant="label">Jam Treatment <span class="text-red-500">*</span></Typography>
             <Input
-              v-model="form.jam_treatment"
-              type="time"
-              step="60"
-              min="05:00"
-              max="21:00"
+              v-model="form.tgl_treatment"
+              type="date"
+              :min="minBookingDate"
+              :max="maxBookingDate"
               required
               class="h-11"
             />
+          </div>
+          <div class="grid gap-2">
+            <Typography variant="label">Jam Treatment <span class="text-red-500">*</span></Typography>
+            <select
+              v-model="form.jam_treatment"
+              class="h-11 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none"
+              required
+            >
+              <option disabled value="">Pilih jam treatment...</option>
+              <option v-for="slot in TREATMENT_TIME_SLOTS" :key="slot" :value="slot">{{ slot }}</option>
+            </select>
+            <Typography variant="c1" color="text-grey-500">
+              Jam treatment tersedia setiap 30 menit, pukul 09:00 - 19:00.
+            </Typography>
           </div>
         </div>
 
@@ -735,7 +841,35 @@ async function submitBooking() {
 
         <div class="grid gap-2">
           <Typography variant="label">Tahu Sènaira dari <span class="text-red-500">*</span></Typography>
-          <Input v-model="form.tahu_dari" required class="h-11" />
+          <div class="rounded-xl border border-input bg-white p-3">
+            <div class="grid gap-2 sm:grid-cols-2">
+              <label
+                v-for="option in REFERRAL_OPTIONS"
+                :key="option"
+                class="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-grey-50"
+              >
+                <input
+                  type="checkbox"
+                  :checked="selectedReferralSources.includes(option)"
+                  class="size-4 rounded border-grey-300"
+                  @change="toggleReferralOption(option)"
+                />
+                <span class="text-sm text-grey-700">{{ option }}</span>
+              </label>
+            </div>
+
+            <div v-if="selectedReferralSources.includes('Lainnya')" class="mt-3">
+              <Input
+                v-model="referralOtherText"
+                class="h-11"
+                placeholder="Tuliskan sumber lainnya"
+                @input="syncTahuDari"
+              />
+            </div>
+          </div>
+          <Typography variant="c1" color="text-grey-500">
+            Boleh pilih lebih dari satu.
+          </Typography>
         </div>
 
         <div v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

@@ -73,6 +73,7 @@ export interface BookingListItem {
   status: BookingStatus
   has_review: boolean
   harga?: string | number | null
+  total_pembayaran?: string | number | null
   therapist?: TherapistInfo | null
 }
 
