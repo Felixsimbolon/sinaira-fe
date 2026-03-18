@@ -103,6 +103,7 @@ export function generateAdminBookingReviewLink(bookingId: string) {
   status?: BookingStatus
   harga?: number
   total_pembayaran?: number
+  cancellation_reason?: string
 }
 
 export function updateAdminBookingStatus(

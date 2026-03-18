@@ -112,6 +112,7 @@ export interface BookingDetail {
   status: BookingStatus
   therapist: TherapistInfo | null
   notes: string
+  cancellation_reason?: string | null
   voucher_code?: string
   created_at: string
   updated_at: string
