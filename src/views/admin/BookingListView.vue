@@ -31,7 +31,7 @@ const currentRole = computed(() => authStore.currentRole)
 const filters = reactive({
   search: '',
   status: '',
-  ordering: '-tgl_treatment',
+  ordering: '-created_at',
 })
 
 const pageSizeOptions = [10, 20, 50] as const
@@ -152,14 +152,14 @@ onMounted(fetchBookings)
         class="h-10 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none md:w-48"
       >
         <option value="">Semua Status</option>
-        <option value="PENDING">Menunggu</option>
-        <option value="CONFIRMED">Dikonfirmasi</option>
-        <option value="PAID">Sudah Dibayar</option>
-        <option value="ASSIGNED">Terapis Ditugaskan</option>
-        <option value="CHECKED_IN">Sedang Berjalan</option>
-        <option value="CHECKED_OUT">Selesai (Belum Review)</option>
-        <option value="COMPLETED">Selesai</option>
-        <option value="CANCELLED">Dibatalkan</option>
+        <option value="PENDING">PENDING</option>
+        <option value="CONFIRMED">CONFIRMED</option>
+        <option value="PAID">PAID</option>
+        <option value="ASSIGNED">ASSIGNED</option>
+        <option value="CHECKED_IN">CHECKED IN</option>
+        <option value="CHECKED_OUT">CHECKED OUT</option>
+        <option value="COMPLETED">COMPLETED</option>
+        <option value="CANCELLED">CANCELLED</option>
       </select>
       <Button class="md:w-auto w-full" @click="fetchBookings">Terapkan</Button>
     </div>
