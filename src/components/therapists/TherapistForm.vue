@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { isValidPhoneDigits } from '@/lib/validators'
 
 const props = defineProps<{
   mode?: 'create' | 'edit'
@@ -12,8 +13,15 @@ const props = defineProps<{
     name: string
     username: string
     email: string
+    no_hp: string
+    kelurahan: string
+    kecamatan: string
+    kota: string
+    latitude: number | string
+    longitude: number | string
     license_number: string
     specialization: string
+    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean
@@ -28,9 +36,16 @@ const emit = defineEmits<{
     username: string
     email: string
     password: string
+    no_hp: string
+    kelurahan: string
+    kecamatan: string
+    kota: string
+    latitude: number | string
+    longitude: number | string
     // therapist profile fields
     license_number: string
     specialization: string
+    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean
@@ -45,9 +60,16 @@ const form = ref({
   username: '',
   email: '',
   password: '',
+  no_hp: '',
+  kelurahan: '',
+  kecamatan: '',
+  kota: '',
+  latitude: '',
+  longitude: '',
   // therapist fields
   license_number: '',
   specialization: '',
+  address: '',
   years_experience: '' as unknown as number | '',
   consultation_rate: '' as unknown as number | '',
   is_active: true,
@@ -59,7 +81,9 @@ const touched = ref({
   username: false,
   email: false,
   password: false,
+  no_hp: false,
   license_number: false,
+  address: false,
   specialization: false,
   years_experience: false,
   consultation_rate: false,
@@ -73,6 +97,8 @@ watch(
     form.value = {
       ...form.value,
       ...val,
+      latitude: val.latitude != null ? String(val.latitude) : form.value.latitude,
+      longitude: val.longitude != null ? String(val.longitude) : form.value.longitude,
       years_experience: (val.years_experience ?? form.value.years_experience) as number | '',
       consultation_rate: (val.consultation_rate ?? form.value.consultation_rate) as number | '',
       is_active: val.is_active ?? form.value.is_active,
@@ -92,6 +118,14 @@ const validationErrors = computed(() => {
   }
   if (touched.value.email && !form.value.email.trim()) {
     errors.email = 'Email wajib diisi.'
+  }
+  if (touched.value.no_hp) {
+    const cleanPhone = form.value.no_hp.trim()
+    if (!cleanPhone) {
+      errors.no_hp = 'No. HP wajib diisi.'
+    } else if (!isValidPhoneDigits(cleanPhone)) {
+      errors.no_hp = 'No. HP harus angka 10-15 digit.'
+    }
   }
   if (touched.value.password && props.mode !== 'edit' && !form.value.password) {
     errors.password = 'Password wajib diisi.'
@@ -117,6 +151,7 @@ const isFormValid = computed(() => {
     f.name.trim() &&
     (props.mode === 'edit' || f.username.trim()) &&
     f.email.trim() &&
+    isValidPhoneDigits(f.no_hp) &&
     (props.mode === 'edit' || !!f.password)
 
   if (props.mode === 'edit') {
@@ -151,7 +186,9 @@ function touchAll() {
     username: props.mode !== 'edit',
     email: true,
     password: props.mode !== 'edit',
+    no_hp: true,
     license_number: true,
+    address: true,
     specialization: true,
     years_experience: true,
     consultation_rate: true,
@@ -167,8 +204,15 @@ function handleSubmit() {
     username: form.value.username.trim(),
     email: form.value.email.trim(),
     password: form.value.password,
+    no_hp: form.value.no_hp.trim(),
+    kelurahan: form.value.kelurahan.trim(),
+    kecamatan: form.value.kecamatan.trim(),
+    kota: form.value.kota.trim(),
+    latitude: form.value.latitude,
+    longitude: form.value.longitude,
     license_number: form.value.license_number.trim(),
     specialization: form.value.specialization.trim(),
+    address: form.value.address.trim(),
     years_experience: Number(form.value.years_experience),
     consultation_rate: Number(form.value.consultation_rate),
     is_active: form.value.is_active,
@@ -233,6 +277,22 @@ function handleSubmit() {
         </Typography>
       </div>
 
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="no_hp">
+          No. HP <span class="text-red-500">*</span>
+        </Typography>
+        <Input
+          id="no_hp"
+          v-model="form.no_hp"
+          placeholder="contoh: 081234567890"
+          :disabled="isLoading"
+          @blur="markTouched('no_hp')"
+        />
+        <Typography v-if="fieldError('no_hp')" variant="c1" color="text-red-500">
+          {{ fieldError('no_hp') }}
+        </Typography>
+      </div>
+
       <!-- Password (hanya create) -->
       <div class="flex flex-col gap-1.5">
         <Typography variant="label" as="label" for="password">
@@ -257,6 +317,70 @@ function handleSubmit() {
     <!-- Main form grid: therapist-specific fields -->
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2 mt-2">
 
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="kota">
+          Kota
+        </Typography>
+        <Input
+          id="kota"
+          v-model="form.kota"
+          placeholder="contoh: Jakarta Selatan"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="kecamatan">
+          Kecamatan
+        </Typography>
+        <Input
+          id="kecamatan"
+          v-model="form.kecamatan"
+          placeholder="contoh: Kebayoran Baru"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="kelurahan">
+          Kelurahan
+        </Typography>
+        <Input
+          id="kelurahan"
+          v-model="form.kelurahan"
+          placeholder="contoh: Senayan"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div v-if="mode === 'edit'" class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="latitude">
+          Latitude
+        </Typography>
+        <Input
+          id="latitude"
+          v-model="form.latitude"
+          type="number"
+          step="any"
+          placeholder="contoh: -6.2"
+          :disabled="isLoading"
+        />
+      </div>
+
+      <div v-if="mode === 'edit'" class="flex flex-col gap-1.5">
+        <Typography variant="label" as="label" for="longitude">
+          Longitude
+        </Typography>
+        <Input
+          id="longitude"
+          v-model="form.longitude"
+          type="number"
+          step="any"
+          placeholder="contoh: 106.8"
+          :disabled="isLoading"
+        />
+      </div>
+
       <!-- Spesialisasi -->
       <div class="flex flex-col gap-1.5">
         <Typography variant="label" as="label" for="specialization">
@@ -271,6 +395,23 @@ function handleSubmit() {
         />
         <Typography v-if="fieldError('specialization')" variant="c1" color="text-red-500">
           {{ fieldError('specialization') }}
+        </Typography>
+      </div>
+
+      <!-- Alamat -->
+      <div class="flex flex-col gap-1.5 md:col-span-2">
+        <Typography variant="label" as="label" for="address">
+          Alamat
+        </Typography>
+        <Input
+          id="address"
+          v-model="form.address"
+          placeholder="contoh: Jl. Contoh No. 123, Jakarta"
+          :disabled="isLoading"
+          @blur="markTouched('address')"
+        />
+        <Typography v-if="fieldError('address')" variant="c1" color="text-red-500">
+          {{ fieldError('address') }}
         </Typography>
       </div>
 

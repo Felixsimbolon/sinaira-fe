@@ -27,13 +27,22 @@ import {
   Star,
   BarChart3,
   LogOut,
+  Sparkles,
 } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const sidebarMenu = [
+interface SidebarItem {
+  title: string
+  icon: typeof LayoutDashboard
+  to: string
+  disabled?: boolean
+  therapistOnly?: boolean
+}
+
+const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
   {
     label: 'UTAMA',
     items: [
@@ -41,34 +50,40 @@ const sidebarMenu = [
       { title: 'Akun', icon: Users, to: '/admin/accounts' },
       { title: 'Terapis', icon: UserCog, to: '/admin/therapists' },
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
-      { title: 'Inventori', icon: Package, to: '/admin/inventory' },
-      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests' },
+      { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
+      { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
+      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', disabled: true },
     ],
   },
   {
     label: 'PEMASARAN',
     items: [
-      { title: 'Membership', icon: Award, to: '/admin/membership' },
-      { title: 'Promo & Event', icon: Megaphone, to: '/admin/promo' },
+      { title: 'Membership', icon: Award, to: '/admin/membership', disabled: true },
+      { title: 'Promo & Event', icon: Megaphone, to: '/admin/promo', disabled: true },
     ],
   },
   {
     label: 'TERAPIS',
     items: [
-      { title: 'Sesi Saya', icon: ClipboardList, to: '/admin/my-sessions' },
-      { title: 'Ulasan', icon: Star, to: '/admin/reviews' },
+      { title: 'Sesi Saya', icon: ClipboardList, to: '/admin/my-sessions', therapistOnly: true },
+      { title: 'Ulasan', icon: Star, to: '/admin/reviews', disabled: true },
     ],
   },
   {
     label: 'ANALITIK',
     items: [
+<<<<<<< HEAD
       { title: 'Performance Summary', icon: BarChart3, to: '/admin/performance-summary' },
+=======
+      { title: 'Laporan', icon: BarChart3, to: '/admin/reports', disabled: true },
+>>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
     ],
   },
 ]
 
 const filteredSidebarMenu = computed(() => {
   const role = authStore.currentRole
+<<<<<<< HEAD
   const showReviewMenu = role === 'OWNER' || role === 'SUPERVISOR'
   const showPerformanceSummaryMenu = role === 'OWNER' || role === 'SUPERVISOR'
   const disallowedPaths = new Set<string>()
@@ -89,12 +104,21 @@ const filteredSidebarMenu = computed(() => {
       '/admin/membership',
       '/admin/promo',
       ...Array.from(disallowedPaths),
+=======
+  const isTherapist = role === 'THERAPIST'
+
+  if (isTherapist) {
+    const allowedPaths = new Set([
+      '/admin/my-sessions',
+      '/admin/inventory',
+      '/admin/supply-requests',
+>>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
     ])
 
     return sidebarMenu
       .map((group) => ({
         ...group,
-        items: group.items.filter((item) => !hiddenPaths.has(item.to)),
+        items: group.items.filter((item) => allowedPaths.has(item.to)),
       }))
       .filter((group) => group.items.length > 0)
   }
@@ -102,7 +126,11 @@ const filteredSidebarMenu = computed(() => {
   return sidebarMenu
     .map((group) => ({
       ...group,
+<<<<<<< HEAD
       items: group.items.filter((item) => !disallowedPaths.has(item.to)),
+=======
+      items: group.items.filter((item) => !item.therapistOnly),
+>>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
     }))
     .filter((group) => group.items.length > 0)
 })
@@ -134,6 +162,7 @@ function handleLogout() {
         <SidebarMenu>
           <SidebarMenuItem v-for="item in group.items" :key="item.title">
             <SidebarMenuButton
+              v-if="!item.disabled"
               as-child
               :tooltip="item.title"
               :is-active="isActive(item.to)"
@@ -143,6 +172,14 @@ function handleLogout() {
                 <component :is="item.icon" class="size-4" />
                 <span>{{ item.title }}</span>
               </router-link>
+            </SidebarMenuButton>
+            <SidebarMenuButton
+              v-else
+              :tooltip="`${item.title} (Segera hadir)`"
+              class="pointer-events-none opacity-40"
+            >
+              <component :is="item.icon" class="size-4 text-secondary-200" />
+              <span class="text-secondary-200">{{ item.title }}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

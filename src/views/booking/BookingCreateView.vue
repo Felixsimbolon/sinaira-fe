@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, onMounted } from 'vue'
 import { checkPhoneBooking, createBooking } from '@/api/booking'
+import { getLayananList } from '@/api/layanan'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,7 +10,9 @@ import {
   buildInitialBookingWhatsappMessage,
   buildWhatsappUrl,
 } from '@/lib/bookingWhatsapp'
+import { buildCreateBookingPayload } from '@/lib/bookingPayload'
 import type { BookingCreatePayload } from '@/types/booking'
+import type { Layanan } from '@/types/layanan'
 
 type BookingMode = 'landing' | 'form'
 
@@ -29,6 +32,38 @@ const successSummary = ref<{
 const redirectingToWhatsapp = ref(false)
 const hasAvailableVoucher = ref(false)
 const availableVoucherLabel = ref('LOYALTY-10')
+const layananOptions = ref<Layanan[]>([])
+const selectedLayananNames = ref<string[]>([])
+const addressSuggestions = ref<Array<{
+  display_name: string
+  lat: string
+  lon: string
+  address?: {
+    city?: string
+    town?: string
+    municipality?: string
+    county?: string
+    state?: string
+  }
+}>>([])
+const isAddressLoading = ref(false)
+const showAddressSuggestions = ref(false)
+let addressSearchDebounce: ReturnType<typeof setTimeout> | null = null
+const BOOKING_SUBMITTED_STATE_KEY = 'senaira_booking_submitted_state_v1'
+const BOOKING_SUBMITTED_STATE_MAX_AGE_MS = 30 * 60 * 1000
+const MINIMUM_BOOKING_TOTAL = 180000
+
+interface PersistedSubmittedState {
+  summary: {
+    bookingId: string
+    nama: string
+    noHp: string
+    layanan: string
+    jadwal: string
+    voucherCode?: string
+  }
+  savedAt: number
+}
 
 const stepCards = computed(() => [
   { number: 1, title: 'Nomor HP', active: currentStep.value === 1 },
@@ -39,7 +74,10 @@ const stepCards = computed(() => [
 const form = reactive<BookingCreatePayload>({
   nama: '',
   alamat: '',
+  kelurahan: '',
+  kecamatan: '',
   kota: '',
+  kode_pos: '',
   no_hp: '',
   tgl_treatment: '',
   jam_treatment: '',
@@ -53,8 +91,216 @@ const form = reactive<BookingCreatePayload>({
 
 const whatsappTemplateUrl = computed(() => buildWhatsappUrl(buildInitialBookingWhatsappMessage()))
 
+const selectedLayananTotalPrice = computed(() => {
+  if (!selectedLayananNames.value.length) return 0
+
+  return selectedLayananNames.value.reduce((total, selectedName) => {
+    const layanan = layananOptions.value.find((item) => item.nama === selectedName)
+    return total + (layanan?.harga ?? 0)
+  }, 0)
+})
+
+const formattedSelectedTotalPrice = computed(() => {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(selectedLayananTotalPrice.value)
+})
+
+onMounted(async () => {
+  restoreSubmittedState()
+
+  try {
+    const { data } = await getLayananList({ is_active: true })
+    layananOptions.value = data
+  } catch {
+    layananOptions.value = []
+  }
+})
+
 function openWhatsappTemplate() {
   window.location.href = whatsappTemplateUrl.value
+}
+
+function resetBookingFormState() {
+  form.nama = ''
+  form.alamat = ''
+  form.kota = ''
+  form.kode_pos = ''
+  form.no_hp = ''
+  form.tgl_treatment = ''
+  form.jam_treatment = ''
+  form.perawatan_pilihan = ''
+  form.aromatherapy_oil = 'JASMINE'
+  form.kondisi_khusus = ''
+  form.tahu_dari = ''
+  form.notes = ''
+  form.voucher_code = ''
+  selectedLayananNames.value = []
+  addressSuggestions.value = []
+  showAddressSuggestions.value = false
+  successSummary.value = null
+  redirectingToWhatsapp.value = false
+  errorMessage.value = ''
+  hasAvailableVoucher.value = false
+}
+
+function goBackToHome() {
+  clearSubmittedState()
+  resetBookingFormState()
+  currentStep.value = 1
+  currentMode.value = 'landing'
+}
+
+function startWebsiteBooking() {
+  clearSubmittedState()
+  resetBookingFormState()
+  currentStep.value = 1
+  currentMode.value = 'form'
+}
+
+function normalizeTimeValue(value: string): string | null {
+  const normalized = value.trim().replace('.', ':')
+  if (!/^\d{2}:\d{2}(:\d{2})?$/.test(normalized)) return null
+
+  const parts = normalized.split(':')
+  const hour = Number(parts[0])
+  const minute = Number(parts[1])
+  const second = parts.length === 3 ? Number(parts[2]) : 0
+
+  if (
+    Number.isNaN(hour) || Number.isNaN(minute) || Number.isNaN(second) ||
+    hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59
+  ) {
+    return null
+  }
+
+  const hh = String(hour).padStart(2, '0')
+  const mm = String(minute).padStart(2, '0')
+  const ss = String(second).padStart(2, '0')
+  return `${hh}:${mm}:${ss}`
+}
+
+function formatLayananOptionLabel(layanan: Layanan): string {
+  const harga = new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(layanan.harga)
+  const kategori = layanan.kategori?.nama ? `${layanan.kategori.nama} - ` : ''
+  return `${kategori}${layanan.nama} (${layanan.durasi_menit} menit) - ${harga}`
+}
+
+async function searchAddressSuggestions(query: string) {
+  const trimmedQuery = query.trim()
+  if (trimmedQuery.length < 3) {
+    addressSuggestions.value = []
+    isAddressLoading.value = false
+    return
+  }
+
+  isAddressLoading.value = true
+  try {
+    const params = new URLSearchParams({
+      q: trimmedQuery,
+      format: 'jsonv2',
+      addressdetails: '1',
+      limit: '6',
+      countrycodes: 'id',
+    })
+
+    const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`)
+    if (!response.ok) throw new Error('Address search failed')
+
+    const results = await response.json()
+    if (!Array.isArray(results)) {
+      addressSuggestions.value = []
+      return
+    }
+
+    addressSuggestions.value = results
+  } catch {
+    addressSuggestions.value = []
+  } finally {
+    isAddressLoading.value = false
+  }
+}
+
+function handleAddressInput() {
+  showAddressSuggestions.value = true
+  if (addressSearchDebounce) clearTimeout(addressSearchDebounce)
+  addressSearchDebounce = setTimeout(() => {
+    searchAddressSuggestions(form.alamat)
+  }, 350)
+}
+
+function handleSelectAddress(suggestion: {
+  display_name: string
+  lat: string
+  lon: string
+  address?: {
+    city?: string
+    town?: string
+    municipality?: string
+    county?: string
+    state?: string
+  }
+}) {
+  form.alamat = suggestion.display_name
+  const detectedCity =
+    suggestion.address?.city ||
+    suggestion.address?.town ||
+    suggestion.address?.municipality ||
+    suggestion.address?.county ||
+    suggestion.address?.state ||
+    ''
+
+  if (['serang', 'cilegon', 'batam'].includes(detectedCity.toLowerCase())) {
+    const normalized = detectedCity.toLowerCase()
+    if (normalized === 'serang') form.kota = 'Serang'
+    if (normalized === 'cilegon') form.kota = 'Cilegon'
+    if (normalized === 'batam') form.kota = 'Batam'
+  }
+
+  showAddressSuggestions.value = false
+}
+
+function handleAddressBlur() {
+  // Delay hide so click event on suggestion can still fire.
+  setTimeout(() => {
+    showAddressSuggestions.value = false
+  }, 180)
+}
+
+function extractApiErrorMessage(apiError: any): string | null {
+  if (!apiError) return null
+
+  if (typeof apiError === 'string') {
+    return apiError
+  }
+
+  if (typeof apiError.detail === 'string') {
+    return apiError.detail
+  }
+
+  if (typeof apiError.error === 'string') {
+    return apiError.error
+  }
+
+  const firstField = Object.keys(apiError)[0]
+  if (!firstField) return null
+
+  const firstValue = apiError[firstField]
+  if (Array.isArray(firstValue) && typeof firstValue[0] === 'string') {
+    return firstValue[0]
+  }
+
+  if (typeof firstValue === 'string') {
+    return firstValue
+  }
+
+  return null
 }
 
 async function continueToFormStepTwo() {
@@ -82,7 +328,9 @@ async function continueToFormStepTwo() {
     }
     currentStep.value = 2
   } catch {
-    errorMessage.value = 'Gagal memverifikasi nomor HP.'
+    hasAvailableVoucher.value = false
+    form.voucher_code = ''
+    currentStep.value = 2
   } finally {
     isCheckingPhone.value = false
   }
@@ -94,6 +342,9 @@ function generateConfirmationMessage() {
 }
 
 function redirectToConfirmationWhatsapp() {
+  if (!successSummary.value) return
+
+  persistSubmittedState(successSummary.value)
   redirectingToWhatsapp.value = true
   const url = buildWhatsappUrl(generateConfirmationMessage())
   setTimeout(() => {
@@ -101,13 +352,80 @@ function redirectToConfirmationWhatsapp() {
   }, 1200)
 }
 
+function persistSubmittedState(summary: NonNullable<typeof successSummary.value>) {
+  try {
+    const payload: PersistedSubmittedState = {
+      summary,
+      savedAt: Date.now(),
+    }
+    sessionStorage.setItem(BOOKING_SUBMITTED_STATE_KEY, JSON.stringify(payload))
+  } catch {
+    // Ignore storage errors (private mode/quota) and continue normal flow.
+  }
+}
+
+function clearSubmittedState() {
+  try {
+    sessionStorage.removeItem(BOOKING_SUBMITTED_STATE_KEY)
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function restoreSubmittedState() {
+  try {
+    const raw = sessionStorage.getItem(BOOKING_SUBMITTED_STATE_KEY)
+    if (!raw) return
+
+    const parsed = JSON.parse(raw) as PersistedSubmittedState
+    if (!parsed?.summary || !parsed?.savedAt) {
+      clearSubmittedState()
+      return
+    }
+
+    const isExpired = Date.now() - parsed.savedAt > BOOKING_SUBMITTED_STATE_MAX_AGE_MS
+    if (isExpired) {
+      clearSubmittedState()
+      return
+    }
+
+    successSummary.value = parsed.summary
+    currentMode.value = 'form'
+    currentStep.value = 3
+    redirectingToWhatsapp.value = false
+  } catch {
+    clearSubmittedState()
+  }
+}
+
 async function submitBooking() {
   errorMessage.value = ''
   successSummary.value = null
+
+  if (!selectedLayananNames.value.length) {
+    errorMessage.value = 'Pilih minimal satu layanan.'
+    return
+  }
+
+  if (selectedLayananTotalPrice.value < MINIMUM_BOOKING_TOTAL) {
+    errorMessage.value = 'Total harga layanan minimal Rp 180.000 agar booking bisa disubmit.'
+    return
+  }
+
+  form.perawatan_pilihan = selectedLayananNames.value.join(', ')
+
+  const normalizedTime = normalizeTimeValue(form.jam_treatment)
+  if (!normalizedTime) {
+    errorMessage.value = 'Jam treatment harus format HH:MM atau HH:MM:SS (contoh 14:30).'
+    return
+  }
+
+  form.jam_treatment = normalizedTime
+
   isLoading.value = true
 
   try {
-    const { data } = await createBooking(form)
+    const { data } = await createBooking(buildCreateBookingPayload(form))
     successSummary.value = {
       bookingId: data.data.booking_id,
       nama: form.nama,
@@ -117,16 +435,11 @@ async function submitBooking() {
       voucherCode: form.voucher_code,
     }
     currentStep.value = 3
+    currentMode.value = 'form'
     redirectToConfirmationWhatsapp()
   } catch (error: any) {
     const apiError = error?.response?.data
-    if (typeof apiError === 'object') {
-      const firstField = Object.keys(apiError)[0]
-      const firstMessage = firstField ? apiError[firstField]?.[0] : undefined
-      errorMessage.value = firstMessage ?? 'Gagal membuat booking.'
-    } else {
-      errorMessage.value = 'Gagal membuat booking.'
-    }
+    errorMessage.value = extractApiErrorMessage(apiError) ?? 'Gagal membuat booking.'
   } finally {
     isLoading.value = false
   }
@@ -134,35 +447,35 @@ async function submitBooking() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-linear-to-b from-primary-200/30 via-white to-grey-50">
+  <div class="min-h-screen bg-[radial-gradient(1200px_500px_at_50%_-10%,rgba(35,92,69,0.18),transparent),linear-gradient(to_bottom,#f8fffb,#ffffff,#f8faf8)]">
     <div class="mx-auto max-w-5xl space-y-6 p-6 md:p-10">
-      <section class="overflow-hidden rounded-[28px] border border-primary-200 bg-white shadow-[0_16px_60px_rgba(40,78,59,0.08)]">
+      <section class="overflow-hidden rounded-[30px] border border-primary-100/70 bg-white/95 shadow-[0_20px_70px_rgba(34,84,64,0.12)]">
         <div class="grid gap-6 px-6 py-8 md:grid-cols-[1.4fr_0.8fr] md:px-10 md:py-10">
           <div class="space-y-4">
-            <div class="inline-flex rounded-full bg-primary-100 px-4 py-1 text-sm font-medium text-primary-800">
+            <div class="inline-flex rounded-full border border-primary-200 bg-primary-50 px-4 py-1 text-sm font-medium text-primary-800">
               Booking tanpa login
             </div>
-            <Typography variant="h3">Reservasi Sènaira Home Spa</Typography>
+            <Typography variant="h3" class="leading-tight">Reservasi Sènaira Home Spa</Typography>
             <Typography variant="b2" color="text-grey-600" class="max-w-2xl">
               Pilih booking via WhatsApp atau isi form website. Setelah submit, customer akan diarahkan ke WhatsApp admin untuk konfirmasi otomatis.
             </Typography>
             <div class="grid gap-3 sm:grid-cols-3">
-              <div class="rounded-2xl bg-grey-50 p-4">
+              <div class="rounded-2xl border border-grey-100 bg-grey-50 p-4">
                 <Typography variant="s2">1. Pilih metode</Typography>
                 <Typography variant="c1" color="text-grey-500" class="mt-1">WhatsApp atau form website</Typography>
               </div>
-              <div class="rounded-2xl bg-grey-50 p-4">
+              <div class="rounded-2xl border border-grey-100 bg-grey-50 p-4">
                 <Typography variant="s2">2. Isi data</Typography>
                 <Typography variant="c1" color="text-grey-500" class="mt-1">Validasi wajib & loading state</Typography>
               </div>
-              <div class="rounded-2xl bg-grey-50 p-4">
+              <div class="rounded-2xl border border-grey-100 bg-grey-50 p-4">
                 <Typography variant="s2">3. Konfirmasi WA</Typography>
                 <Typography variant="c1" color="text-grey-500" class="mt-1">Ringkasan booking + redirect</Typography>
               </div>
             </div>
           </div>
 
-          <div class="rounded-3xl bg-primary-800 p-6 text-secondary-200">
+          <div class="rounded-3xl bg-[linear-gradient(160deg,#1f5d44,#174732)] p-6 text-secondary-200 shadow-inner">
             <Typography variant="h5" color="text-white">Info reservasi</Typography>
             <ul class="mt-4 space-y-3 text-sm">
               <li>• Min. reservasi 180K</li>
@@ -219,7 +532,7 @@ async function submitBooking() {
           <div class="rounded-xl bg-grey-50 p-4 text-sm text-grey-600">
             Form lebih nyaman untuk input terstruktur dan validasi otomatis.
           </div>
-          <Button variant="outline" class="w-full" @click="currentMode = 'form'">Isi Form Website</Button>
+          <Button variant="outline" class="w-full" @click="startWebsiteBooking">Isi Form Website</Button>
         </div>
       </div>
 
@@ -245,7 +558,7 @@ async function submitBooking() {
         </div>
 
         <div class="flex gap-3">
-          <Button type="button" variant="outline" @click="currentMode = 'landing'">Kembali</Button>
+          <Button type="button" variant="outline" @click="goBackToHome">Kembali</Button>
           <Button type="submit" :disabled="isCheckingPhone">
             {{ isCheckingPhone ? 'Memeriksa...' : 'Lanjut Isi Data' }}
           </Button>
@@ -276,13 +589,70 @@ async function submitBooking() {
 
           <div class="grid gap-2">
             <Typography variant="label">Kota <span class="text-red-500">*</span></Typography>
-            <Input v-model="form.kota" required class="h-11" />
+            <select
+              v-model="form.kota"
+              class="h-11 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none"
+              required
+            >
+              <option disabled value="">Pilih kota...</option>
+              <option value="Serang">Serang</option>
+              <option value="Cilegon">Cilegon</option>
+              <option value="Batam">Batam</option>
+            </select>
           </div>
         </div>
 
-        <div class="grid gap-2">
+        <div class="grid gap-2 md:max-w-xs">
+          <Typography variant="label">Kode Pos</Typography>
+          <Input
+            v-model="form.kode_pos"
+            maxlength="5"
+            inputmode="numeric"
+            pattern="[0-9]{5}"
+            placeholder="Contoh: 42111"
+            class="h-11"
+          />
+        </div>
+
+        <div class="grid gap-2 relative">
           <Typography variant="label">Alamat <span class="text-red-500">*</span></Typography>
-          <Input v-model="form.alamat" required class="h-11" />
+          <Input
+            v-model="form.alamat"
+            required
+            class="h-11"
+            placeholder="Cari alamat..."
+            @input="handleAddressInput"
+            @focus="showAddressSuggestions = true"
+            @blur="handleAddressBlur"
+          />
+          <div
+            v-if="showAddressSuggestions && (isAddressLoading || addressSuggestions.length)"
+            class="absolute top-18.5 z-20 max-h-64 w-full overflow-auto rounded-lg border border-grey-200 bg-white shadow-lg"
+          >
+            <div v-if="isAddressLoading" class="px-3 py-2 text-sm text-grey-500">
+              Mencari alamat...
+            </div>
+            <button
+              v-for="(suggestion, idx) in addressSuggestions"
+              :key="`${suggestion.lat}-${suggestion.lon}-${idx}`"
+              type="button"
+              class="block w-full border-b border-grey-100 px-3 py-2 text-left text-sm text-grey-700 hover:bg-grey-50 last:border-b-0"
+              @click="handleSelectAddress(suggestion)"
+            >
+              {{ suggestion.display_name }}
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="grid gap-2">
+            <Typography variant="label">Kelurahan</Typography>
+            <Input v-model="form.kelurahan" class="h-11" />
+          </div>
+          <div class="grid gap-2">
+            <Typography variant="label">Kecamatan</Typography>
+            <Input v-model="form.kecamatan" class="h-11" />
+          </div>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -292,13 +662,43 @@ async function submitBooking() {
           </div>
           <div class="grid gap-2">
             <Typography variant="label">Jam Treatment <span class="text-red-500">*</span></Typography>
-            <Input v-model="form.jam_treatment" type="time" required class="h-11" />
+            <Input
+              v-model="form.jam_treatment"
+              type="time"
+              step="60"
+              min="05:00"
+              max="21:00"
+              required
+              class="h-11"
+            />
           </div>
         </div>
 
         <div class="grid gap-2">
           <Typography variant="label">Perawatan Pilihan <span class="text-red-500">*</span></Typography>
-          <Input v-model="form.perawatan_pilihan" required class="h-11" />
+          <div class="max-h-56 overflow-auto rounded-xl border border-input bg-white p-3 space-y-2">
+            <label
+              v-for="layanan in layananOptions"
+              :key="layanan.id"
+              class="flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-grey-50"
+            >
+              <input
+                v-model="selectedLayananNames"
+                type="checkbox"
+                :value="layanan.nama"
+                class="mt-0.5 size-4 rounded border-grey-300"
+              />
+              <span class="text-sm text-grey-700">{{ formatLayananOptionLabel(layanan) }}</span>
+            </label>
+            <p v-if="!layananOptions.length" class="text-sm text-grey-500">Belum ada layanan aktif yang tersedia.</p>
+          </div>
+          <Typography variant="c1" color="text-grey-500">
+            Boleh pilih lebih dari satu layanan.
+          </Typography>
+          <div class="rounded-xl border border-primary-200 bg-primary-50/60 p-3 text-sm text-primary-900">
+            <p><strong>Total harga layanan:</strong> {{ formattedSelectedTotalPrice }}</p>
+            <p class="mt-1 text-xs text-primary-700">Minimal total layanan Rp 180.000 untuk bisa submit booking.</p>
+          </div>
         </div>
 
         <div class="grid gap-2">
@@ -371,7 +771,10 @@ async function submitBooking() {
           {{ redirectingToWhatsapp ? 'Mengalihkan ke WhatsApp...' : 'Klik tombol di bawah jika belum teralihkan.' }}
         </p>
 
-        <Button @click="redirectToConfirmationWhatsapp">Kirim Konfirmasi ke WhatsApp</Button>
+        <div class="flex flex-wrap gap-3">
+          <Button @click="redirectToConfirmationWhatsapp">Kirim Konfirmasi ke WhatsApp</Button>
+          <Button variant="outline" @click="goBackToHome">Back to Home</Button>
+        </div>
       </div>
     </div>
   </div>

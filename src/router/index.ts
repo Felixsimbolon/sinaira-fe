@@ -58,6 +58,12 @@ const router = createRouter({
           meta: { disallowTherapist: true },
         },
         {
+          path: 'accounts/:id',
+          name: 'admin-accounts-detail',
+          component: () => import('../views/admin/AccountDetailView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
           path: 'accounts/:id/edit',
           name: 'admin-accounts-edit',
           component: () => import('../views/admin/AccountEditView.vue'),
@@ -90,7 +96,7 @@ const router = createRouter({
         {
           path: 'my-sessions',
           name: 'admin-my-sessions',
-          component: () => import('../views/admin/DashboardView.vue'),
+          component: () => import('../views/admin/MySessionsView.vue'),
         },
         {
           path: 'bookings',
@@ -112,6 +118,24 @@ const router = createRouter({
           path: 'performance-summary',
           name: 'admin-performance-summary',
           component: () => import('../views/admin/TherapistPerformanceSummaryView.vue'),
+        },
+        {
+          path: 'layanan',
+          name: 'admin-layanan',
+          component: () => import('../views/admin/LayananListView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
+          path: 'layanan/create',
+          name: 'admin-layanan-create',
+          component: () => import('../views/admin/LayananCreateView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
+          path: 'layanan/:id/edit',
+          name: 'admin-layanan-edit',
+          component: () => import('../views/admin/LayananEditView.vue'),
+          meta: { disallowTherapist: true },
         },
       ],
     },
