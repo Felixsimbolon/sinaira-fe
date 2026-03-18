@@ -122,9 +122,44 @@ async function handleQuickStatusUpdate(booking: BookingListItem) {
   const nextStatus = selectedStatusByBookingId[booking.booking_id]
   if (!nextStatus) return
 
+  let statusPayload: BookingStatus | { status: BookingStatus; harga: number; total_pembayaran: number } = nextStatus
+
   if (nextStatus === 'ASSIGNED') {
     actionErrorMessage.value = 'Pilih therapist dulu lewat Assign Therapist sebelum status menjadi ASSIGNED.'
     return
+  }
+
+  if (nextStatus === 'PAID') {
+    const defaultHarga = Number(booking.harga ?? 0)
+    const hargaInput = window.prompt(
+      'Masukkan harga layanan (Rp, tanpa ongkir):',
+      Number.isFinite(defaultHarga) && defaultHarga > 0 ? String(defaultHarga) : '',
+    )
+    if (hargaInput === null) return
+
+    const totalHarga = Number(hargaInput)
+    if (!Number.isFinite(totalHarga) || totalHarga <= 0) {
+      actionErrorMessage.value = 'Total harga harus berupa angka dan lebih besar dari 0.'
+      return
+    }
+
+    const totalPembayaranInput = window.prompt(
+      'Masukkan total pembayaran (Rp, termasuk ongkir/penyesuaian):',
+      String(totalHarga),
+    )
+    if (totalPembayaranInput === null) return
+
+    const totalPembayaran = Number(totalPembayaranInput)
+    if (!Number.isFinite(totalPembayaran) || totalPembayaran <= 0) {
+      actionErrorMessage.value = 'Total pembayaran harus berupa angka dan lebih besar dari 0.'
+      return
+    }
+
+    statusPayload = {
+      status: 'PAID',
+      harga: totalHarga,
+      total_pembayaran: totalPembayaran,
+    }
   }
 
   actionErrorMessage.value = ''
@@ -132,8 +167,14 @@ async function handleQuickStatusUpdate(booking: BookingListItem) {
   updatingStatusByBookingId[booking.booking_id] = true
 
   try {
-    const { data } = await updateAdminBookingStatus(booking.booking_id, nextStatus)
+    const { data } = await updateAdminBookingStatus(booking.booking_id, statusPayload)
     booking.status = data.data.status
+
+    if (nextStatus === 'PAID' && typeof statusPayload !== 'string') {
+      booking.harga = statusPayload.harga
+      booking.total_pembayaran = statusPayload.total_pembayaran
+    }
+
     actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
 
     selectedStatusByBookingId[booking.booking_id] = ''
@@ -278,7 +319,7 @@ onMounted(fetchBookings)
             <th class="px-4 py-3 text-left font-medium text-grey-600">Layanan</th>
             <th class="px-4 py-3 text-left font-medium text-grey-600">Jadwal</th>
             <th class="px-4 py-3 text-left font-medium text-grey-600">Status</th>
-            <th class="px-4 py-3 text-left font-medium text-grey-600">Total</th>
+            <th class="px-4 py-3 text-left font-medium text-grey-600">Harga / Total Bayar</th>
             <th class="px-4 py-3 text-left font-medium text-grey-600">Update Status</th>
             <th class="px-4 py-3 text-center font-medium text-grey-600">Aksi</th>
           </tr>
@@ -319,7 +360,10 @@ onMounted(fetchBookings)
               </span>
             </td>
             <td class="px-4 py-3 text-left font-medium text-grey-900">
-              {{ formatCurrency(booking.harga ?? null) }}
+              <div class="space-y-0.5">
+                <div class="text-xs text-grey-500">Harga: {{ formatCurrency(booking.harga ?? null) }}</div>
+                <div>Total: {{ formatCurrency(booking.total_pembayaran ?? booking.harga ?? null) }}</div>
+              </div>
             </td>
             <td class="px-4 py-3">
               <div v-if="shouldShowStatusSelector(booking)" class="flex items-center gap-2">

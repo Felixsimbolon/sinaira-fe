@@ -54,6 +54,12 @@ const actionSuccessMessage = ref('')
 
 const statusToUpdate = ref<BookingStatus | ''>('')
 const isUpdatingStatus = ref(false)
+const isPaidDialogOpen = ref(false)
+const paidUpdateForm = reactive({
+  harga: '',
+  total_pembayaran: '',
+})
+const isSubmittingPaidUpdate = ref(false)
 
 const nearbyTherapists = ref<TherapistDistanceItem[]>([])
 const isLoadingNearbyTherapists = ref(false)
@@ -193,6 +199,64 @@ function normalizeLatLng(value: number | string | undefined) {
   if (value === '' || value === undefined) return undefined
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function toNumberOrNull(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function openPaidDialog() {
+  if (!booking.value) return
+
+  const defaultHarga = toNumberOrNull(booking.value.harga)
+  const defaultTotal = toNumberOrNull(booking.value.total_pembayaran) ?? defaultHarga
+
+  paidUpdateForm.harga = defaultHarga !== null ? String(defaultHarga) : ''
+  paidUpdateForm.total_pembayaran = defaultTotal !== null ? String(defaultTotal) : ''
+  isPaidDialogOpen.value = true
+}
+
+async function handleConfirmPaidStatus() {
+  if (!booking.value) return
+
+  const harga = Number(paidUpdateForm.harga)
+  const totalPembayaran = Number(paidUpdateForm.total_pembayaran)
+
+  if (!Number.isFinite(harga) || harga <= 0) {
+    actionErrorMessage.value = 'Harga wajib diisi dan harus lebih besar dari 0.'
+    return
+  }
+
+  if (!Number.isFinite(totalPembayaran) || totalPembayaran <= 0) {
+    actionErrorMessage.value = 'Total pembayaran wajib diisi dan harus lebih besar dari 0.'
+    return
+  }
+
+  resetActionMessages()
+  isSubmittingPaidUpdate.value = true
+
+  try {
+    const bookingId = booking.value.booking_id
+    const { data } = await updateAdminBookingStatus(bookingId, {
+      status: 'PAID',
+      harga,
+      total_pembayaran: totalPembayaran,
+    })
+
+    booking.value.status = data.data.status
+    booking.value.harga = harga
+    booking.value.total_pembayaran = totalPembayaran
+    actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
+    statusToUpdate.value = ''
+    isPaidDialogOpen.value = false
+    await fetchChangeLogs()
+  } catch (error: any) {
+    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal memperbarui status booking.')
+  } finally {
+    isSubmittingPaidUpdate.value = false
+  }
 }
 
 async function fetchChangeLogs() {
@@ -353,6 +417,11 @@ async function handleUpdateStatus() {
   try {
     const bookingId = booking.value.booking_id
     const targetStatus = statusToUpdate.value
+
+    if (isAdminRole.value && targetStatus === 'PAID') {
+      openPaidDialog()
+      return
+    }
 
     if (isAdminRole.value && targetStatus === 'ASSIGNED') {
       actionErrorMessage.value = 'Pilih therapist dulu lewat Assign Therapist sebelum status menjadi ASSIGNED.'
@@ -610,8 +679,13 @@ onMounted(async () => {
                 <p class="text-sm font-semibold text-grey-900">{{ booking.voucher_code || '-' }}</p>
               </div>
               <div>
-                <p class="text-[11px] uppercase tracking-wide text-grey-400">Total</p>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Harga Layanan</p>
+                <p class="text-sm font-semibold text-grey-900">{{ formatCurrency(booking.harga ?? null) }}</p>
+              </div>
+              <div>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Total Pembayaran</p>
                 <p class="text-lg font-bold text-grey-900">{{ formatCurrency(booking.total_pembayaran ?? booking.harga ?? null) }}</p>
+                <p class="text-[11px] text-grey-500">Termasuk ongkir/penyesuaian bila ada.</p>
               </div>
             </div>
 
@@ -873,6 +947,54 @@ onMounted(async () => {
             <Button type="button" variant="outline" @click="isAssignModalOpen = false">Batal</Button>
             <Button type="button" :disabled="!therapistIdToAssign || isAssigningTherapist" @click="handleAssignTherapist">
               {{ isAssigningTherapist ? 'Menyimpan...' : assignActionLabel }}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog :open="isPaidDialogOpen" @update:open="isPaidDialogOpen = $event">
+        <DialogContent class="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Konfirmasi Pembayaran</DialogTitle>
+            <DialogDescription>
+              Harga layanan dan total pembayaran itu berbeda. Total pembayaran termasuk ongkir/penyesuaian.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div class="space-y-4 px-1">
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold text-grey-700">Harga Layanan (tanpa ongkir)</label>
+              <Input
+                v-model="paidUpdateForm.harga"
+                type="number"
+                min="1"
+                step="1"
+                class="h-11"
+                placeholder="Contoh: 250000"
+              />
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold text-grey-700">Total Pembayaran (termasuk ongkir)</label>
+              <Input
+                v-model="paidUpdateForm.total_pembayaran"
+                type="number"
+                min="1"
+                step="1"
+                class="h-11"
+                placeholder="Contoh: 250000"
+              />
+            </div>
+
+            <p class="text-xs text-grey-500">
+              Nilai default mengikuti harga booking saat ini, lalu bisa diedit jika ada ongkir atau penyesuaian lain.
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" @click="isPaidDialogOpen = false">Batal</Button>
+            <Button type="button" :disabled="isSubmittingPaidUpdate" @click="handleConfirmPaidStatus">
+              {{ isSubmittingPaidUpdate ? 'Menyimpan...' : 'Set Status PAID' }}
             </Button>
           </DialogFooter>
         </DialogContent>
