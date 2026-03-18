@@ -66,24 +66,20 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
     label: 'TERAPIS',
     items: [
       { title: 'Sesi Saya', icon: ClipboardList, to: '/admin/my-sessions', therapistOnly: true },
-      { title: 'Ulasan', icon: Star, to: '/admin/reviews', disabled: true },
+      { title: 'Ulasan', icon: Star, to: '/admin/reviews' },
     ],
   },
   {
     label: 'ANALITIK',
     items: [
-<<<<<<< HEAD
       { title: 'Performance Summary', icon: BarChart3, to: '/admin/performance-summary' },
-=======
       { title: 'Laporan', icon: BarChart3, to: '/admin/reports', disabled: true },
->>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
     ],
   },
 ]
 
 const filteredSidebarMenu = computed(() => {
   const role = authStore.currentRole
-<<<<<<< HEAD
   const showReviewMenu = role === 'OWNER' || role === 'SUPERVISOR'
   const showPerformanceSummaryMenu = role === 'OWNER' || role === 'SUPERVISOR'
   const disallowedPaths = new Set<string>()
@@ -104,7 +100,9 @@ const filteredSidebarMenu = computed(() => {
       '/admin/membership',
       '/admin/promo',
       ...Array.from(disallowedPaths),
-=======
+    ])
+  }
+
   const isTherapist = role === 'THERAPIST'
 
   if (isTherapist) {
@@ -112,7 +110,6 @@ const filteredSidebarMenu = computed(() => {
       '/admin/my-sessions',
       '/admin/inventory',
       '/admin/supply-requests',
->>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
     ])
 
     return sidebarMenu
@@ -126,11 +123,7 @@ const filteredSidebarMenu = computed(() => {
   return sidebarMenu
     .map((group) => ({
       ...group,
-<<<<<<< HEAD
       items: group.items.filter((item) => !disallowedPaths.has(item.to)),
-=======
-      items: group.items.filter((item) => !item.therapistOnly),
->>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
     }))
     .filter((group) => group.items.length > 0)
 })

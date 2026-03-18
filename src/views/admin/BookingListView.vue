@@ -2,39 +2,22 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-<<<<<<< HEAD
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableEmpty,
-} from '@/components/ui/table'
-import { generateAdminBookingReviewLink, getAdminBookings } from '@/api/booking'
+import { generateAdminBookingReviewLink, getAdminBookings, updateAdminBookingStatus } from '@/api/booking'
 import type { AdminBookingReviewLinkResponse } from '@/api/booking'
-import type { BookingListItem } from '@/types/booking'
-=======
-  getAdminBookings,
-  updateAdminBookingStatus,
-} from '@/api/booking'
+
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import { getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
 import type { BookingListItem, BookingStatus } from '@/types/booking'
 import BookingFormModal from '@/components/booking/BookingFormModal.vue'
->>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
 
 const router = useRouter()
 const authStore = useAuthStore()
 const isLoading = ref(false)
 const errorMessage = ref('')
 const bookings = ref<BookingListItem[]>([])
-<<<<<<< HEAD
 const qrActionError = ref('')
 const qrActionSuccess = ref('')
 const loadingQrBookingId = ref<string | null>(null)
@@ -45,7 +28,6 @@ const qrImageUrl = computed(() => {
   const data = encodeURIComponent(selectedReviewLink.value.review_url)
   return `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${data}`
 })
-=======
 const showModal = ref(false)
 const actionErrorMessage = ref('')
 const actionSuccessMessage = ref('')
@@ -54,7 +36,6 @@ const selectedStatusByBookingId = reactive<Record<string, BookingStatus | ''>>({
 const updatingStatusByBookingId = reactive<Record<string, boolean>>({})
 
 const currentRole = computed(() => authStore.currentRole)
->>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
 
 const filters = reactive({
   search: '',
@@ -125,6 +106,16 @@ function getStatusOptions(currentStatus: BookingStatus, hasAssignedTherapist = f
 
 function formatStatusLabel(status: BookingStatus) {
   return status.replace(/_/g, ' ')
+}
+
+function getStatusDisplayLabel(booking: BookingListItem) {
+  if (booking.has_review) return 'Reviewed'
+  return formatStatusLabel(booking.status)
+}
+
+function shouldShowStatusSelector(booking: BookingListItem) {
+  if (booking.status === 'COMPLETED' || booking.has_review) return false
+  return getStatusOptions(booking.status, Boolean(booking.therapist)).length > 0
 }
 
 async function handleQuickStatusUpdate(booking: BookingListItem) {
@@ -273,52 +264,6 @@ onMounted(fetchBookings)
       <Typography variant="b1" color="text-red-500">{{ errorMessage }}</Typography>
     </div>
 
-<<<<<<< HEAD
-    <div v-else class="rounded-lg border bg-white">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>ID Booking</TableHead>
-            <TableHead>Nama Customer</TableHead>
-            <TableHead>Jadwal</TableHead>
-            <TableHead>Layanan</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Aksi</TableHead>
-          </TableRow>
-        </TableHeader>
-
-        <TableBody>
-          <template v-if="bookings.length">
-            <TableRow v-for="booking in bookings" :key="booking.booking_id">
-              <TableCell>{{ booking.booking_id }}</TableCell>
-              <TableCell>{{ booking.nama }}</TableCell>
-              <TableCell>{{ booking.jadwal }}</TableCell>
-              <TableCell>{{ booking.perawatan_pilihan }}</TableCell>
-              <TableCell>
-                <div class="flex items-center gap-2">
-                  <Badge variant="outline">{{ booking.status }}</Badge>
-                  <Badge v-if="booking.has_review" variant="secondary">Reviewed</Badge>
-                </div>
-              </TableCell>
-              <TableCell>
-                <div class="flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant="outline" @click="goToDetail(booking.booking_id)">Detail</Button>
-                  <Button
-                    v-if="booking.status === 'COMPLETED' && !booking.has_review"
-                    size="sm"
-                    @click="openReviewQr(booking.booking_id)"
-                    :disabled="loadingQrBookingId === booking.booking_id"
-                  >
-                    {{ loadingQrBookingId === booking.booking_id ? 'Membuat QR...' : 'Kirim QR' }}
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          </template>
-          <TableEmpty v-else :colspan="6">Belum ada data booking.</TableEmpty>
-        </TableBody>
-      </Table>
-=======
     <div v-else class="rounded-xl border bg-white">
       <table class="min-w-full divide-y divide-grey-200 text-sm">
         <thead class="bg-grey-50">
@@ -372,10 +317,7 @@ onMounted(fetchBookings)
               {{ formatCurrency(booking.harga ?? null) }}
             </td>
             <td class="px-4 py-3">
-              <div
-                v-if="getStatusOptions(booking.status, Boolean(booking.therapist)).length"
-                class="flex items-center gap-2"
-              >
+              <div v-if="shouldShowStatusSelector(booking)" class="flex items-center gap-2">
                 <select
                   v-model="selectedStatusByBookingId[booking.booking_id]"
                   class="h-7 w-20 rounded border border-grey-300 bg-white px-1 text-[11px] outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
@@ -397,15 +339,30 @@ onMounted(fetchBookings)
                   {{ updatingStatusByBookingId[booking.booking_id] ? '...' : 'Simpan' }}
                 </button>
               </div>
-              <span v-else class="text-xs text-grey-400">—</span>
+              <span
+                v-else
+                class="inline-flex items-center rounded-full bg-grey-100 px-3 py-1 text-xs font-medium text-grey-700"
+              >
+                {{ getStatusDisplayLabel(booking) }}
+              </span>
             </td>
             <td class="px-4 py-3 text-center">
-              <button
-                class="inline-flex h-8 w-8 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-200 hover:text-primary-700"
-                @click="goToDetail(booking.booking_id)"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z" /><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" /></svg>
-              </button>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-200 hover:text-primary-700"
+                  @click="goToDetail(booking.booking_id)"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z" /><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" /></svg>
+                </button>
+                <Button
+                  v-if="booking.status === 'COMPLETED' && !booking.has_review"
+                  size="sm"
+                  @click="openReviewQr(booking.booking_id)"
+                  :disabled="loadingQrBookingId === booking.booking_id"
+                >
+                  {{ loadingQrBookingId === booking.booking_id ? 'Membuat QR...' : 'Kirim QR' }}
+                </Button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -451,7 +408,6 @@ onMounted(fetchBookings)
           </button>
         </div>
       </div>
->>>>>>> 8cb2823b0e33ace53293f46ec23eedd95d059727
     </div>
 
     <div v-if="selectedReviewLink" class="rounded-lg border bg-white p-6">
