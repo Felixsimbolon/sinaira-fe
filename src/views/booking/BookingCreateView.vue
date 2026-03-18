@@ -10,6 +10,7 @@ import {
   buildInitialBookingWhatsappMessage,
   buildWhatsappUrl,
 } from '@/lib/bookingWhatsapp'
+import { buildCreateBookingPayload } from '@/lib/bookingPayload'
 import type { BookingCreatePayload } from '@/types/booking'
 import type { Layanan } from '@/types/layanan'
 
@@ -73,6 +74,8 @@ const stepCards = computed(() => [
 const form = reactive<BookingCreatePayload>({
   nama: '',
   alamat: '',
+  kelurahan: '',
+  kecamatan: '',
   kota: '',
   kode_pos: '',
   no_hp: '',
@@ -422,7 +425,7 @@ async function submitBooking() {
   isLoading.value = true
 
   try {
-    const { data } = await createBooking(form)
+    const { data } = await createBooking(buildCreateBookingPayload(form))
     successSummary.value = {
       bookingId: data.data.booking_id,
       nama: form.nama,
@@ -638,6 +641,17 @@ async function submitBooking() {
             >
               {{ suggestion.display_name }}
             </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="grid gap-2">
+            <Typography variant="label">Kelurahan</Typography>
+            <Input v-model="form.kelurahan" class="h-11" />
+          </div>
+          <div class="grid gap-2">
+            <Typography variant="label">Kecamatan</Typography>
+            <Input v-model="form.kecamatan" class="h-11" />
           </div>
         </div>
 

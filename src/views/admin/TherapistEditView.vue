@@ -17,6 +17,12 @@ const isSubmitting = ref(false)
 const errorMessage = ref('')
 const serverErrors = ref<Record<string, string[]>>({})
 
+function toOptionalNumber(value: number | string) {
+  if (value === '' || value === null || value === undefined) return undefined
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 const id = Number(route.params.id)
 
 onMounted(async () => {
@@ -35,6 +41,12 @@ async function handleSubmit(payload: {
   username: string
   email: string
   password: string
+  no_hp: string
+  kelurahan: string
+  kecamatan: string
+  kota: string
+  latitude: number | string
+  longitude: number | string
   license_number: string
   specialization: string
   years_experience: number
@@ -49,6 +61,12 @@ async function handleSubmit(payload: {
     await updateTherapist(id, {
       name: payload.name,
       email: payload.email,
+      no_hp: payload.no_hp,
+      kelurahan: payload.kelurahan,
+      kecamatan: payload.kecamatan,
+      kota: payload.kota,
+      latitude: toOptionalNumber(payload.latitude),
+      longitude: toOptionalNumber(payload.longitude),
       license_number: payload.license_number,
       specialization: payload.specialization,
       years_experience: payload.years_experience,
@@ -102,6 +120,12 @@ function handleCancel() {
           username: therapist.username ?? '',
           name: therapist.name,
           email: therapist.email,
+          no_hp: therapist.no_hp ?? '',
+          kelurahan: therapist.kelurahan ?? '',
+          kecamatan: therapist.kecamatan ?? '',
+          kota: therapist.kota ?? '',
+          latitude: therapist.latitude ?? '',
+          longitude: therapist.longitude ?? '',
           license_number: therapist.license_number ?? '',
           specialization: therapist.specialization ?? '',
           years_experience: therapist.years_experience ?? 0,

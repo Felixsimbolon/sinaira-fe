@@ -30,11 +30,17 @@ export const BOOKING_STATUS_TRANSITIONS: Record<BookingStatus, BookingStatus[]> 
   COMPLETED: [],
 }
 
+// test satudua tiga
+
 export interface BookingCreatePayload {
   nama: string
   alamat: string
+  kelurahan?: string
+  kecamatan?: string
   kota: string
   kode_pos?: string
+  latitude?: number | string
+  longitude?: number | string
   no_hp: string
   tgl_treatment: string
   jam_treatment: string
@@ -52,6 +58,12 @@ export interface PhoneBookingCheck {
   bookings_count: number
 }
 
+export interface TherapistInfo {
+  id: number
+  username: string
+  name: string
+}
+
 export interface BookingListItem {
   booking_id: string
   nama: string
@@ -59,20 +71,32 @@ export interface BookingListItem {
   jadwal: string
   perawatan_pilihan: string
   status: BookingStatus
+  therapist?: TherapistInfo | null
 }
 
-export interface TherapistInfo {
-  id: number
-  username: string
-  name: string
+export interface TherapistBookingListItem {
+  booking_id: string
+  nama: string
+  no_hp: string
+  jadwal: string
+  tgl_treatment: string
+  jam_treatment: string
+  perawatan_pilihan: string
+  alamat: string
+  kondisi_khusus: string
+  status: BookingStatus
 }
 
 export interface BookingDetail {
   booking_id: string
   nama: string
   alamat: string
+  kelurahan?: string
+  kecamatan?: string
   kota: string
   kode_pos?: string
+  latitude?: number | string | null
+  longitude?: number | string | null
   no_hp: string
   tgl_treatment: string
   jam_treatment: string
@@ -90,16 +114,34 @@ export interface BookingDetail {
   updated_at: string
 }
 
-export interface BookingChangeLogEntry {
+export interface TherapistDistanceItem {
+  id: number
+  name: string
+  username: string
+  kota: string
+  kelurahan?: string
+  kecamatan?: string
+  distance_km: number
+}
+
+export interface BookingChangeLogActor {
+  id: number
+  username: string
+  name: string
+}
+
+export interface BookingChangeLogItem {
   id: number
   field_name: string
   old_value: string | null
   new_value: string | null
-  changed_by: TherapistInfo | null
+  changed_by: BookingChangeLogActor | null
   changed_at: string
 }
 
+export type BookingChangeLogEntry = BookingChangeLogItem
+
 export interface BookingChangeLogResponse {
   count: number
-  results: BookingChangeLogEntry[]
+  results: BookingChangeLogItem[]
 }
