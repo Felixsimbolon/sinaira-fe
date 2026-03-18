@@ -85,7 +85,7 @@ const router = createRouter({
         {
           path: 'my-sessions',
           name: 'admin-my-sessions',
-          component: () => import('../views/admin/DashboardView.vue'),
+          component: () => import('../views/admin/MySessionsView.vue'),
         },
         {
           path: 'bookings',
