@@ -34,7 +34,15 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const sidebarMenu = [
+interface SidebarItem {
+  title: string
+  icon: typeof LayoutDashboard
+  to: string
+  disabled?: boolean
+  therapistOnly?: boolean
+}
+
+const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
   {
     label: 'UTAMA',
     items: [
@@ -43,55 +51,57 @@ const sidebarMenu = [
       { title: 'Terapis', icon: UserCog, to: '/admin/therapists' },
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
       { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
-      { title: 'Inventori', icon: Package, to: '/admin/inventory' },
-      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests' },
+      { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
+      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', disabled: true },
     ],
   },
   {
     label: 'PEMASARAN',
     items: [
-      { title: 'Membership', icon: Award, to: '/admin/membership' },
-      { title: 'Promo & Event', icon: Megaphone, to: '/admin/promo' },
+      { title: 'Membership', icon: Award, to: '/admin/membership', disabled: true },
+      { title: 'Promo & Event', icon: Megaphone, to: '/admin/promo', disabled: true },
     ],
   },
   {
     label: 'TERAPIS',
     items: [
-      { title: 'Sesi Saya', icon: ClipboardList, to: '/admin/my-sessions' },
-      { title: 'Ulasan', icon: Star, to: '/admin/reviews' },
+      { title: 'Sesi Saya', icon: ClipboardList, to: '/admin/my-sessions', therapistOnly: true },
+      { title: 'Ulasan', icon: Star, to: '/admin/reviews', disabled: true },
     ],
   },
   {
     label: 'ANALITIK',
     items: [
-      { title: 'Laporan', icon: BarChart3, to: '/admin/reports' },
+      { title: 'Laporan', icon: BarChart3, to: '/admin/reports', disabled: true },
     ],
   },
 ]
 
 const filteredSidebarMenu = computed(() => {
   const role = authStore.currentRole
+  const isTherapist = role === 'THERAPIST'
 
-  if (role === 'THERAPIST') {
-    const hiddenPaths = new Set([
-      '/admin', // dashboard
-      '/admin/accounts',
-      '/admin/therapists',
-      '/admin/layanan',
-      '/admin/membership',
-      '/admin/promo',
-      '/admin/reports',
+  if (isTherapist) {
+    const allowedPaths = new Set([
+      '/admin/my-sessions',
+      '/admin/inventory',
+      '/admin/supply-requests',
     ])
 
     return sidebarMenu
       .map((group) => ({
         ...group,
-        items: group.items.filter((item) => !hiddenPaths.has(item.to)),
+        items: group.items.filter((item) => allowedPaths.has(item.to)),
       }))
       .filter((group) => group.items.length > 0)
   }
 
   return sidebarMenu
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.therapistOnly),
+    }))
+    .filter((group) => group.items.length > 0)
 })
 
 function isActive(to: string): boolean {
@@ -123,6 +133,7 @@ function handleLogout() {
         <SidebarMenu>
           <SidebarMenuItem v-for="item in group.items" :key="item.title">
             <SidebarMenuButton
+              v-if="!item.disabled"
               as-child
               :tooltip="item.title"
               :is-active="isActive(item.to)"
@@ -132,6 +143,14 @@ function handleLogout() {
                 <component :is="item.icon" class="size-4" />
                 <span>{{ item.title }}</span>
               </router-link>
+            </SidebarMenuButton>
+            <SidebarMenuButton
+              v-else
+              :tooltip="`${item.title} (Segera hadir)`"
+              class="pointer-events-none opacity-40"
+            >
+              <component :is="item.icon" class="size-4 text-secondary-200" />
+              <span class="text-secondary-200">{{ item.title }}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

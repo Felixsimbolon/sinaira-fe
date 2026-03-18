@@ -71,6 +71,7 @@ export interface BookingListItem {
   jadwal: string
   perawatan_pilihan: string
   status: BookingStatus
+  harga?: string | number | null
   therapist?: TherapistInfo | null
 }
 

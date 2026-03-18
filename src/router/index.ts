@@ -53,6 +53,12 @@ const router = createRouter({
           meta: { disallowTherapist: true },
         },
         {
+          path: 'accounts/:id',
+          name: 'admin-accounts-detail',
+          component: () => import('../views/admin/AccountDetailView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
           path: 'accounts/:id/edit',
           name: 'admin-accounts-edit',
           component: () => import('../views/admin/AccountEditView.vue'),
