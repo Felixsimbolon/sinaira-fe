@@ -58,5 +58,7 @@ export function getAllowedStatusTransitions(
 }
 
 export function canAssignTherapist(role: AuthRole, currentStatus: BookingStatus) {
-  return isAdminLikeRole(role) && (currentStatus === 'CONFIRMED' || currentStatus === 'ASSIGNED')
+  if (!isAdminLikeRole(role)) return false
+  // Admin can assign or reassign when booking is already paid or assigned
+  return currentStatus === 'PAID' || currentStatus === 'ASSIGNED'
 }
