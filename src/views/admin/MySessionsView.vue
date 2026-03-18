@@ -29,6 +29,7 @@ const isUpdatingStatus = ref(false)
 const statusToTab: Record<BookingStatus, TabId> = {
   PENDING: 'semua',
   CONFIRMED: 'semua',
+  PAID: 'semua',
   ASSIGNED: 'akan-datang',
   CHECKED_IN: 'berlangsung',
   CHECKED_OUT: 'selesai',
@@ -52,14 +53,15 @@ const counts = computed(() => ({
 function getInitials(nama: string): string {
   const parts = nama.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[1][0]).toUpperCase()
+  if (parts.length === 1) return (parts[0]?.[0] ?? '?').toUpperCase()
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase()
 }
 
 function statusLabel(status: BookingStatus): string {
   const map: Record<BookingStatus, string> = {
     PENDING: 'Pending',
     CONFIRMED: 'Terkonfirmasi',
+    PAID: 'Dibayar',
     ASSIGNED: 'Akan Datang',
     CHECKED_IN: 'Berlangsung',
     CHECKED_OUT: 'Selesai',
