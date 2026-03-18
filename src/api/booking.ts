@@ -167,6 +167,10 @@ export function geocodeBookingById(bookingId: string) {
   return apiClient.post<GeocodeBookingResponse>(`/api/admin/bookings/${bookingId}/geocode/`)
 }
 
+export function geocodeAdminBookingDetail(bookingId: string) {
+  return geocodeBookingById(bookingId)
+}
+
 export function getBookingChangeLogs(bookingId: string) {
   return apiClient.get<BookingChangeLogResponse>(`/api/admin/bookings/${bookingId}/change-logs/`)
 }

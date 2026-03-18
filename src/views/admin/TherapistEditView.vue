@@ -42,6 +42,7 @@ async function handleSubmit(payload: {
   email: string
   password: string
   no_hp: string
+  alamat: string
   kelurahan: string
   kecamatan: string
   kota: string
@@ -62,6 +63,7 @@ async function handleSubmit(payload: {
       name: payload.name,
       email: payload.email,
       no_hp: payload.no_hp,
+      alamat: payload.alamat.trim(),
       kelurahan: payload.kelurahan,
       kecamatan: payload.kecamatan,
       kota: payload.kota,
@@ -121,6 +123,7 @@ function handleCancel() {
           name: therapist.name,
           email: therapist.email,
           no_hp: therapist.no_hp ?? '',
+          alamat: therapist.alamat ?? therapist.address ?? '',
           kelurahan: therapist.kelurahan ?? '',
           kecamatan: therapist.kecamatan ?? '',
           kota: therapist.kota ?? '',

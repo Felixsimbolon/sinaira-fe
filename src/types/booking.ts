@@ -122,7 +122,10 @@ export interface TherapistDistanceItem {
   kota: string
   kelurahan?: string
   kecamatan?: string
-  distance_km: number
+  distance_km: number | null
+  is_available: boolean
+  availability_label: string
+  availability_reason: string | null
 }
 
 export interface BookingChangeLogActor {

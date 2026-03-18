@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import {
   assignTherapistToBooking,
-  geocodeBookingById,
+  geocodeAdminBookingDetail,
   getAdminBookingDetail,
   getBookingChangeLogs,
   getTherapistsByDistance,
@@ -24,8 +24,16 @@ import {
 } from '@/api/booking'
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/lib/apiError'
+import { getManualGeocodeErrorMessage, runManualBookingGeocode } from '@/lib/bookingGeocode'
 import { canAssignTherapist, getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
 import { formatChangeDateTime, formatChangeValue, formatFieldName } from '@/lib/bookingChangeLogs'
+import {
+  formatTherapistDistance,
+  getTherapistAvailabilityLabel,
+  getTherapistBadgeClass,
+  getTherapistCardClass,
+  prepareAssignCandidates,
+} from '@/lib/assignTherapistCandidates'
 import type {
   BookingChangeLogItem,
   BookingCreatePayload,
@@ -55,9 +63,12 @@ const isAssigningTherapist = ref(false)
 
 const isSavingFullUpdate = ref(false)
 const isGeocoding = ref(false)
+const isManualGeocoding = ref(false)
 const isLoadingChangeLogs = ref(false)
 const changeLogsError = ref('')
 const bookingChangeLogs = ref<BookingChangeLogItem[]>([])
+const geocodeToast = ref<{ type: 'success' | 'error'; message: string } | null>(null)
+let geocodeToastTimer: ReturnType<typeof setTimeout> | null = null
 
 const fullUpdateForm = reactive<BookingCreatePayload>({
   nama: '',
@@ -101,6 +112,11 @@ const canShowAssignTherapistAction = computed(() => {
   if (!booking.value) return false
   return canAssignTherapist(authStore.currentRole, booking.value.status)
 })
+const canShowManualGeocodeAction = computed(() => isAdminRole.value && Boolean(booking.value?.booking_id))
+const assignCandidates = computed(() => prepareAssignCandidates(nearbyTherapists.value))
+const selectedAssignCandidate = computed(
+  () => assignCandidates.value.find((item) => String(item.id) === therapistIdToAssign.value) || null,
+)
 
 function formatStatusLabel(status: BookingStatus) {
   const labels: Record<BookingStatus, string> = {
@@ -144,6 +160,14 @@ function getInitials(name: string) {
 function resetActionMessages() {
   actionErrorMessage.value = ''
   actionSuccessMessage.value = ''
+}
+
+function showGeocodeToast(type: 'success' | 'error', message: string) {
+  geocodeToast.value = { type, message }
+  if (geocodeToastTimer) clearTimeout(geocodeToastTimer)
+  geocodeToastTimer = setTimeout(() => {
+    geocodeToast.value = null
+  }, 2800)
 }
 
 function syncFullUpdateForm(detail: BookingDetail) {
@@ -228,7 +252,7 @@ async function handleGeocode() {
 
   isGeocoding.value = true
   try {
-    const { data } = await geocodeBookingById(booking.value.booking_id)
+    const { data } = await geocodeAdminBookingDetail(booking.value.booking_id)
     fullUpdateForm.latitude = data.data.latitude
     fullUpdateForm.longitude = data.data.longitude
     await fetchDetail()
@@ -237,6 +261,45 @@ async function handleGeocode() {
     actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal mencari koordinat alamat.')
   } finally {
     isGeocoding.value = false
+  }
+}
+
+async function handleManualGeocode() {
+  if (!canShowManualGeocodeAction.value || !booking.value || isManualGeocoding.value) return
+
+  if (!booking.value.alamat?.trim() || !booking.value.kota?.trim()) {
+    const msg = 'Alamat booking belum lengkap. Geocode manual tidak dapat diproses.'
+    actionErrorMessage.value = msg
+    showGeocodeToast('error', msg)
+    return
+  }
+
+  const confirmed = window.confirm('Jalankan geocode manual untuk update koordinat booking ini?')
+  if (!confirmed) return
+
+  resetActionMessages()
+  isManualGeocoding.value = true
+
+  try {
+    const successMessage = await runManualBookingGeocode({
+      bookingId: booking.value.booking_id,
+      geocodeRequest: geocodeAdminBookingDetail,
+      refreshDetail: fetchDetail,
+      updateCoordinates: ({ latitude, longitude }) => {
+        if (!booking.value) return
+        booking.value.latitude = latitude
+        booking.value.longitude = longitude
+      },
+    })
+
+    actionSuccessMessage.value = successMessage
+    showGeocodeToast('success', successMessage)
+  } catch (error: any) {
+    const msg = getManualGeocodeErrorMessage(error)
+    actionErrorMessage.value = msg
+    showGeocodeToast('error', msg)
+  } finally {
+    isManualGeocoding.value = false
   }
 }
 
@@ -318,6 +381,13 @@ async function handleUpdateStatus() {
 async function handleAssignTherapist() {
   if (!booking.value || !therapistIdToAssign.value) return
 
+  if (selectedAssignCandidate.value && !selectedAssignCandidate.value.is_available) {
+    const confirmAssign = window.confirm(
+      `${getTherapistAvailabilityLabel(selectedAssignCandidate.value)}. Lanjutkan assign therapist ini?`,
+    )
+    if (!confirmAssign) return
+  }
+
   resetActionMessages()
   isAssigningTherapist.value = true
 
@@ -331,7 +401,10 @@ async function handleAssignTherapist() {
     actionSuccessMessage.value = data.message || 'Therapist berhasil di-assign.'
     isAssignModalOpen.value = false
   } catch (error: any) {
-    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal assign therapist ke booking.')
+    actionErrorMessage.value = extractApiErrorMessage(
+      error,
+      'Gagal assign therapist ke booking. Pastikan therapist memiliki profile timetable dan tersedia pada jam booking.',
+    )
   } finally {
     isAssigningTherapist.value = false
   }
@@ -354,6 +427,14 @@ onMounted(async () => {
     </div>
 
     <template v-else-if="booking">
+      <div
+        v-if="geocodeToast"
+        class="fixed right-4 top-4 z-50 w-[min(92vw,380px)] rounded-xl border px-4 py-3 text-sm shadow-lg"
+        :class="geocodeToast.type === 'success' ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'"
+      >
+        {{ geocodeToast.message }}
+      </div>
+
       <!-- ── Header ──────────────────────────────────────────────── -->
       <div class="mb-6 flex items-start justify-between gap-4">
         <div class="flex items-start gap-3">
@@ -422,8 +503,23 @@ onMounted(async () => {
               </Button>
             </div>
 
+            <div v-if="canShowManualGeocodeAction">
+              <Button
+                type="button"
+                variant="outline"
+                :disabled="isManualGeocoding"
+                class="inline-flex items-center gap-2"
+                @click="handleManualGeocode"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                </svg>
+                {{ isManualGeocoding ? 'Geocoding...' : 'Geocode Manual' }}
+              </Button>
+            </div>
+
             <p
-              v-if="!statusOptions.length && !canShowAssignTherapistAction"
+              v-if="!statusOptions.length && !canShowAssignTherapistAction && !canShowManualGeocodeAction"
               class="text-sm text-grey-500"
             >
               Booking harus dikonfirmasi sebelum menugaskan terapis.
@@ -735,19 +831,28 @@ onMounted(async () => {
 
             <div v-else class="max-h-80 space-y-2 overflow-y-auto pr-1">
               <label
-                v-for="therapist in nearbyTherapists"
+                v-for="therapist in assignCandidates"
                 :key="therapist.id"
-                class="flex cursor-pointer items-start justify-between rounded-lg border border-grey-200 p-3 transition hover:border-primary-300"
+                class="flex cursor-pointer items-start justify-between rounded-lg border p-3 transition"
+                :class="getTherapistCardClass(therapist)"
               >
                 <div class="space-y-1">
-                  <div class="text-sm font-semibold text-grey-900">{{ therapist.name }}</div>
+                  <div class="flex items-center gap-2">
+                    <div class="text-sm font-semibold text-grey-900">{{ therapist.name }}</div>
+                    <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium" :class="getTherapistBadgeClass(therapist)">
+                      {{ getTherapistAvailabilityLabel(therapist) }}
+                    </span>
+                  </div>
                   <div class="text-xs text-grey-600">@{{ therapist.username }}</div>
                   <div class="text-xs text-grey-500">
                     {{ therapist.kelurahan || '-' }}, {{ therapist.kecamatan || '-' }}, {{ therapist.kota || '-' }}
                   </div>
+                  <div v-if="therapist.availability_reason" class="text-[11px] text-grey-500">
+                    {{ therapist.availability_reason }}
+                  </div>
                 </div>
                 <div class="flex items-center gap-3">
-                  <div class="text-xs font-medium text-primary-700">{{ therapist.distance_km.toFixed(2) }} km</div>
+                  <div class="text-xs font-medium text-primary-700">{{ formatTherapistDistance(therapist.distance_km) }}</div>
                   <input
                     v-model="therapistIdToAssign"
                     type="radio"

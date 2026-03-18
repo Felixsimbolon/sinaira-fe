@@ -34,6 +34,7 @@ export function createTherapist(payload: {
   name: string
   email: string
   no_hp?: string
+  alamat?: string
   kelurahan?: string
   kecamatan?: string
   kota?: string
@@ -41,7 +42,6 @@ export function createTherapist(payload: {
   longitude?: number | string
   license_number?: string
   specialization?: string
-  address?: string
   years_experience?: number
   consultation_rate?: number
   is_active?: boolean
@@ -61,6 +61,7 @@ export function updateTherapist(
     name: string
     email: string
     no_hp: string
+    alamat: string
     kelurahan: string
     kecamatan: string
     kota: string
@@ -68,7 +69,6 @@ export function updateTherapist(
     longitude: number | string
     license_number: string
     specialization: string
-    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean
@@ -84,7 +84,7 @@ export function deleteTherapist(id: number) {
 }
 
 export function geocodeTherapistById(id: number) {
-  return apiClient.post<Therapist>(`/api/admin/therapists/${id}/geocode/`)
+  return apiClient.post<MutationResponse<Therapist>>(`/api/admin/therapists/${id}/geocode/`)
 }
 
 export function getTherapistWeeklySchedule(id: number) {
