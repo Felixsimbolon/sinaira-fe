@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { reactive, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { DateOverrideItem, DateOverridePayload } from '@/types/therapistTimetable'
+import { validateTimetableSlotTime } from '@/lib/timetable'
 
 const props = withDefaults(
   defineProps<{
@@ -32,9 +33,12 @@ const form = reactive<DateOverridePayload>({
   note: '',
 })
 
+const formError = ref('')
+
 watch(
   () => props.editing,
   (value) => {
+    formError.value = ''
     if (!value) {
       form.date = new Date().toISOString().slice(0, 10)
       form.override_type = 'AVAILABLE'
@@ -56,6 +60,14 @@ watch(
 )
 
 function handleSubmit() {
+  formError.value = ''
+
+  const timeError = validateTimetableSlotTime(form.start_time, form.end_time, '07:00', '20:00')
+  if (timeError) {
+    formError.value = timeError
+    return
+  }
+
   emit('submit', {
     date: form.date,
     override_type: form.override_type,
@@ -96,13 +108,17 @@ function handleSubmit() {
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
       <div class="grid gap-2">
         <Typography variant="label">Jam Mulai</Typography>
-        <Input v-model="form.start_time" type="time" :disabled="!canEdit || isSaving" data-testid="override-start-time" />
+        <Input v-model="form.start_time" type="time" step="1800" :disabled="!canEdit || isSaving" data-testid="override-start-time" />
       </div>
       <div class="grid gap-2">
         <Typography variant="label">Jam Selesai</Typography>
-        <Input v-model="form.end_time" type="time" :disabled="!canEdit || isSaving" data-testid="override-end-time" />
+        <Input v-model="form.end_time" type="time" step="1800" :disabled="!canEdit || isSaving" data-testid="override-end-time" />
       </div>
     </div>
+
+    <Typography v-if="formError" variant="c1" color="text-red-500">
+      {{ formError }}
+    </Typography>
 
     <div class="grid gap-2">
       <Typography variant="label">Catatan</Typography>
