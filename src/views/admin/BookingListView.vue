@@ -4,10 +4,9 @@ import { useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  getAdminBookings,
-  updateAdminBookingStatus,
-} from '@/api/booking'
+import { generateAdminBookingReviewLink, getAdminBookings, updateAdminBookingStatus } from '@/api/booking'
+import type { AdminBookingReviewLinkResponse } from '@/api/booking'
+
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import { getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
@@ -19,6 +18,16 @@ const authStore = useAuthStore()
 const isLoading = ref(false)
 const errorMessage = ref('')
 const bookings = ref<BookingListItem[]>([])
+const qrActionError = ref('')
+const qrActionSuccess = ref('')
+const loadingQrBookingId = ref<string | null>(null)
+const selectedReviewLink = ref<AdminBookingReviewLinkResponse | null>(null)
+
+const qrImageUrl = computed(() => {
+  if (!selectedReviewLink.value?.review_url) return ''
+  const data = encodeURIComponent(selectedReviewLink.value.review_url)
+  return `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${data}`
+})
 const showModal = ref(false)
 const actionErrorMessage = ref('')
 const actionSuccessMessage = ref('')
@@ -99,6 +108,16 @@ function formatStatusLabel(status: BookingStatus) {
   return status.replace(/_/g, ' ')
 }
 
+function getStatusDisplayLabel(booking: BookingListItem) {
+  if (booking.has_review) return 'Reviewed'
+  return formatStatusLabel(booking.status)
+}
+
+function shouldShowStatusSelector(booking: BookingListItem) {
+  if (booking.status === 'COMPLETED' || booking.has_review) return false
+  return getStatusOptions(booking.status, Boolean(booking.therapist)).length > 0
+}
+
 async function handleQuickStatusUpdate(booking: BookingListItem) {
   const nextStatus = selectedStatusByBookingId[booking.booking_id]
   if (!nextStatus) return
@@ -122,6 +141,63 @@ async function handleQuickStatusUpdate(booking: BookingListItem) {
 
 function goToDetail(bookingId: string) {
   router.push(`/admin/bookings/${bookingId}`)
+}
+
+function normalizePhoneForWhatsapp(phone: string) {
+  const digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('62')) return digits
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`
+  return digits
+}
+
+function buildWhatsappMessage(payload: AdminBookingReviewLinkResponse) {
+  return [
+    `Halo Kak ${payload.customer_name},`,
+    '',
+    `Terima kasih sudah treatment bersama Sènaira.`,
+    `Mohon bantu isi review untuk booking ${payload.booking_id} di link berikut:`,
+    payload.review_url,
+    '',
+    'Terima kasih.',
+  ].join('\n')
+}
+
+function openWhatsappWithReviewLink(payload: AdminBookingReviewLinkResponse) {
+  const phone = normalizePhoneForWhatsapp(payload.customer_phone)
+  const message = encodeURIComponent(buildWhatsappMessage(payload))
+  window.open(`https://wa.me/${phone}?text=${message}`, '_blank')
+}
+
+async function openReviewQr(bookingId: string) {
+  qrActionError.value = ''
+  qrActionSuccess.value = ''
+  loadingQrBookingId.value = bookingId
+
+  try {
+    const { data } = await generateAdminBookingReviewLink(bookingId)
+    selectedReviewLink.value = data
+    qrActionSuccess.value = 'QR review berhasil dibuat.'
+  } catch (error: any) {
+    if (error?.response?.status === 400) {
+      qrActionError.value = error?.response?.data?.error ?? 'Booking belum siap untuk review.'
+    } else if (error?.response?.status === 403) {
+      qrActionError.value = 'Tidak memiliki akses untuk membuat QR review.'
+    } else {
+      qrActionError.value = 'Gagal membuat QR review.'
+    }
+  } finally {
+    loadingQrBookingId.value = null
+  }
+}
+
+async function copyReviewLink() {
+  if (!selectedReviewLink.value?.review_url) return
+  try {
+    await navigator.clipboard.writeText(selectedReviewLink.value.review_url)
+    qrActionSuccess.value = 'Link review berhasil disalin.'
+  } catch {
+    qrActionError.value = 'Gagal menyalin link review.'
+  }
 }
 
 onMounted(fetchBookings)
@@ -241,10 +317,7 @@ onMounted(fetchBookings)
               {{ formatCurrency(booking.harga ?? null) }}
             </td>
             <td class="px-4 py-3">
-              <div
-                v-if="getStatusOptions(booking.status, Boolean(booking.therapist)).length"
-                class="flex items-center gap-2"
-              >
+              <div v-if="shouldShowStatusSelector(booking)" class="flex items-center gap-2">
                 <select
                   v-model="selectedStatusByBookingId[booking.booking_id]"
                   class="h-7 w-20 rounded border border-grey-300 bg-white px-1 text-[11px] outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
@@ -266,15 +339,30 @@ onMounted(fetchBookings)
                   {{ updatingStatusByBookingId[booking.booking_id] ? '...' : 'Simpan' }}
                 </button>
               </div>
-              <span v-else class="text-xs text-grey-400">—</span>
+              <span
+                v-else
+                class="inline-flex items-center rounded-full bg-grey-100 px-3 py-1 text-xs font-medium text-grey-700"
+              >
+                {{ getStatusDisplayLabel(booking) }}
+              </span>
             </td>
             <td class="px-4 py-3 text-center">
-              <button
-                class="inline-flex h-8 w-8 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-200 hover:text-primary-700"
-                @click="goToDetail(booking.booking_id)"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z" /><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" /></svg>
-              </button>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-200 hover:text-primary-700"
+                  @click="goToDetail(booking.booking_id)"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z" /><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" /></svg>
+                </button>
+                <Button
+                  v-if="booking.status === 'COMPLETED' && !booking.has_review"
+                  size="sm"
+                  @click="openReviewQr(booking.booking_id)"
+                  :disabled="loadingQrBookingId === booking.booking_id"
+                >
+                  {{ loadingQrBookingId === booking.booking_id ? 'Membuat QR...' : 'Kirim QR' }}
+                </Button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -318,6 +406,47 @@ onMounted(fetchBookings)
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="selectedReviewLink" class="rounded-lg border bg-white p-6">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Typography variant="h5">QR Review Customer</Typography>
+          <Typography variant="b3" color="text-grey-500" class="mt-1">
+            Booking {{ selectedReviewLink.booking_id }} • {{ selectedReviewLink.customer_name }}
+          </Typography>
+        </div>
+        <Button variant="outline" @click="selectedReviewLink = null">Tutup</Button>
+      </div>
+
+      <div class="mt-5 grid gap-6 md:grid-cols-[300px_1fr]">
+        <div class="rounded-xl border bg-grey-50 p-3">
+          <img v-if="qrImageUrl" :src="qrImageUrl" alt="QR Review" class="mx-auto h-[280px] w-[280px] rounded-lg bg-white p-2" >
+        </div>
+
+        <div class="space-y-3">
+          <Typography variant="b3" color="text-grey-600">
+            Therapist: {{ selectedReviewLink.therapist_name }}
+          </Typography>
+          <Typography variant="b3" color="text-grey-600">
+            Nomor WA: {{ selectedReviewLink.customer_phone }}
+          </Typography>
+
+          <Input :model-value="selectedReviewLink.review_url" readonly />
+
+          <div class="flex flex-wrap gap-2">
+            <Button @click="openWhatsappWithReviewLink(selectedReviewLink)">Kirim ke WhatsApp</Button>
+            <Button variant="outline" @click="copyReviewLink">Salin Link</Button>
+          </div>
+
+          <div v-if="qrActionSuccess" class="rounded-xl border border-green-200 bg-green-50 px-3 py-2">
+            <Typography variant="c2" color="text-green-700">{{ qrActionSuccess }}</Typography>
+          </div>
+          <div v-if="qrActionError" class="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+            <Typography variant="c2" color="text-red-700">{{ qrActionError }}</Typography>
+          </div>
         </div>
       </div>
     </div>
