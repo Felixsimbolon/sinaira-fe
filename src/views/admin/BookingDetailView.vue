@@ -291,6 +291,11 @@ async function handleUpdateStatus() {
     const bookingId = booking.value.booking_id
     const targetStatus = statusToUpdate.value
 
+    if (isAdminRole.value && targetStatus === 'ASSIGNED') {
+      actionErrorMessage.value = 'Pilih therapist dulu lewat Assign Therapist sebelum status menjadi ASSIGNED.'
+      return
+    }
+
     if (authStore.currentRole === 'THERAPIST') {
       if (targetStatus !== 'CHECKED_IN' && targetStatus !== 'CHECKED_OUT') {
         actionErrorMessage.value = 'Therapist hanya bisa CHECKED_IN atau CHECKED_OUT.'

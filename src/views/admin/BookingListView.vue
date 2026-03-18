@@ -122,6 +122,11 @@ async function handleQuickStatusUpdate(booking: BookingListItem) {
   const nextStatus = selectedStatusByBookingId[booking.booking_id]
   if (!nextStatus) return
 
+  if (nextStatus === 'ASSIGNED') {
+    actionErrorMessage.value = 'Pilih therapist dulu lewat Assign Therapist sebelum status menjadi ASSIGNED.'
+    return
+  }
+
   actionErrorMessage.value = ''
   actionSuccessMessage.value = ''
   updatingStatusByBookingId[booking.booking_id] = true

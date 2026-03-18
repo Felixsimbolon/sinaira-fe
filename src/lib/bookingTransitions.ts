@@ -8,7 +8,8 @@ const ADMIN_ROLES: Account['role'][] = ['OWNER', 'SUPERVISOR', 'ADMIN']
 const ADMIN_STATUS_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PAID', 'CANCELLED'],
-  PAID: ['ASSIGNED', 'CANCELLED'],
+  // ASSIGNED must be reached via assign-therapist action, not direct status change.
+  PAID: ['CANCELLED'],
   ASSIGNED: ['CHECKED_IN', 'CANCELLED'],
   CHECKED_IN: ['CHECKED_OUT'],
   CHECKED_OUT: ['COMPLETED'],
