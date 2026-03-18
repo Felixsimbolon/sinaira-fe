@@ -40,6 +40,17 @@ interface AdminBookingListResponse {
   results: BookingListItem[]
 }
 
+export interface AdminBookingReviewLinkResponse {
+  booking_id: string
+  customer_name: string
+  customer_phone: string
+  therapist_name: string
+  status: string
+  has_review: boolean
+  review_token: string
+  review_url: string
+}
+
 interface GeocodeBookingResponse {
   message: string
   data: {
@@ -84,7 +95,11 @@ export function getAdminBookingDetail(bookingId: string) {
   return apiClient.get<BookingDetail>(`/api/admin/bookings/${bookingId}/`)
 }
 
-type UpdateAdminBookingStatusPayload = {
+export function generateAdminBookingReviewLink(bookingId: string) {
+  return apiClient.post<AdminBookingReviewLinkResponse>(`/api/admin/bookings/${bookingId}/review-link/`)
+}
+
+  type UpdateAdminBookingStatusPayload = {
   status?: BookingStatus
   harga?: number
   total_pembayaran?: number
@@ -165,6 +180,10 @@ export function getTherapistsByDistance(bookingId: string) {
 
 export function geocodeBookingById(bookingId: string) {
   return apiClient.post<GeocodeBookingResponse>(`/api/admin/bookings/${bookingId}/geocode/`)
+}
+
+export function geocodeAdminBookingDetail(bookingId: string) {
+  return geocodeBookingById(bookingId)
 }
 
 export function getBookingChangeLogs(bookingId: string) {

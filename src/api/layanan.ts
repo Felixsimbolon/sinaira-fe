@@ -7,9 +7,28 @@ import type {
   LayananListParams,
 } from '@/types/layanan'
 
+interface PaginatedListResponse<T> {
+  count: number
+  results: T[]
+}
+
+function normalizeListData<T>(data: T[] | PaginatedListResponse<T>): T[] {
+  if (Array.isArray(data)) {
+    return data
+  }
+  return Array.isArray(data?.results) ? data.results : []
+}
+
 // ── Layanan Kategori ──────────────────────────────────────────────
-export function getLayananKategoriList() {
-  return apiClient.get<LayananKategori[]>('/api/layanan-kategori/')
+export async function getLayananKategoriList() {
+  const response = await apiClient.get<LayananKategori[] | PaginatedListResponse<LayananKategori>>(
+    '/api/layanan-kategori/',
+  )
+
+  return {
+    ...response,
+    data: normalizeListData(response.data),
+  }
 }
 
 export function createLayananKategori(payload: LayananKategoriCreatePayload) {
@@ -17,8 +36,13 @@ export function createLayananKategori(payload: LayananKategoriCreatePayload) {
 }
 
 // ── Layanan ───────────────────────────────────────────────────────
-export function getLayananList(params: LayananListParams = {}) {
-  return apiClient.get<Layanan[]>('/api/layanan/', { params })
+export async function getLayananList(params: LayananListParams = {}) {
+  const response = await apiClient.get<Layanan[] | PaginatedListResponse<Layanan>>('/api/layanan/', { params })
+
+  return {
+    ...response,
+    data: normalizeListData(response.data),
+  }
 }
 
 export function getLayananDetail(layananId: string) {

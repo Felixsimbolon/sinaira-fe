@@ -64,9 +64,10 @@ async function handleGeocodeUlang() {
   isGeocoding.value = true
 
   try {
-    const { data } = await geocodeTherapistById(id)
-    therapist.value = data
-    actionSuccessMessage.value = 'Koordinat terapis berhasil diperbarui.'
+    const geocodeResponse = await geocodeTherapistById(id)
+    const { data: latestTherapist } = await getTherapistById(id)
+    therapist.value = latestTherapist
+    actionSuccessMessage.value = geocodeResponse.data.message || 'Koordinat terapis berhasil diperbarui.'
   } catch (error: any) {
     actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal geocode ulang terapis.')
   } finally {
@@ -240,7 +241,7 @@ function goEdit() {
             <div class="space-y-4">
               <div>
                 <p class="text-[11px] uppercase tracking-wide text-grey-400">Alamat</p>
-                <p class="text-sm text-grey-900">{{ therapist.address || '—' }}</p>
+                <p class="text-sm text-grey-900">{{ therapist.alamat || therapist.address || '—' }}</p>
               </div>
               <div class="grid grid-cols-2 gap-4">
                 <div>

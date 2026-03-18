@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { reactive, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { WeeklyAvailabilityPayload, WeeklyScheduleSlot } from '@/types/therapistTimetable'
+import { validateTimetableSlotTime } from '@/lib/timetable'
 
 const props = withDefaults(
   defineProps<{
@@ -30,9 +31,12 @@ const form = reactive<WeeklyAvailabilityPayload>({
   is_active: true,
 })
 
+const formError = ref('')
+
 watch(
   () => props.editing,
   (value) => {
+    formError.value = ''
     if (!value) {
       form.day_of_week = 0
       form.start_time = ''
@@ -60,6 +64,14 @@ const dayOptions = [
 ]
 
 function handleSubmit() {
+  formError.value = ''
+
+  const timeError = validateTimetableSlotTime(form.start_time, form.end_time, '07:00', '20:00')
+  if (timeError) {
+    formError.value = timeError
+    return
+  }
+
   emit('submit', {
     day_of_week: form.day_of_week,
     start_time: form.start_time,
@@ -83,12 +95,12 @@ function handleSubmit() {
 
       <div class="grid gap-2">
         <Typography variant="label">Jam Mulai</Typography>
-        <Input v-model="form.start_time" type="time" :disabled="!canEdit || isSaving" data-testid="weekly-start-time" />
+        <Input v-model="form.start_time" type="time" step="1800" :disabled="!canEdit || isSaving" data-testid="weekly-start-time" />
       </div>
 
       <div class="grid gap-2">
         <Typography variant="label">Jam Selesai</Typography>
-        <Input v-model="form.end_time" type="time" :disabled="!canEdit || isSaving" data-testid="weekly-end-time" />
+        <Input v-model="form.end_time" type="time" step="1800" :disabled="!canEdit || isSaving" data-testid="weekly-end-time" />
       </div>
 
       <div class="flex items-end">
@@ -98,6 +110,10 @@ function handleSubmit() {
         </label>
       </div>
     </div>
+
+    <Typography v-if="formError" variant="c1" color="text-red-500">
+      {{ formError }}
+    </Typography>
 
     <div class="flex gap-2">
       <Button :disabled="!canEdit || isSaving" @click="handleSubmit" data-testid="weekly-save-btn">

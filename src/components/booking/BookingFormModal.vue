@@ -49,6 +49,26 @@ const isSubmitting = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
 
+function formatDateForInput(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function getTodayAndMaxBookingDate(): { today: string; maxBookingDate: string } {
+  const todayDate = new Date()
+  const maxDate = new Date(todayDate)
+  maxDate.setFullYear(maxDate.getFullYear() + 1)
+
+  return {
+    today: formatDateForInput(todayDate),
+    maxBookingDate: formatDateForInput(maxDate),
+  }
+}
+
+const { today: minBookingDate, maxBookingDate } = getTodayAndMaxBookingDate()
+
 const form = reactive<BookingCreatePayload>({
   nama: '',
   alamat: '',
@@ -237,6 +257,8 @@ function validate(): string | null {
   if (!/^\+?\d{10,15}$/.test(form.no_hp.replace(/\s/g, '')))
     return 'No. HP harus berisi 10–15 digit angka.'
   if (!form.tgl_treatment) return 'Tanggal treatment wajib diisi.'
+  if (form.tgl_treatment < minBookingDate) return 'Tanggal treatment tidak boleh di masa lalu.'
+  if (form.tgl_treatment > maxBookingDate) return 'Tanggal treatment maksimal 1 tahun dari hari ini.'
   if (!form.jam_treatment) return 'Jam treatment wajib diisi.'
   if (!isValidTimeFormat(form.jam_treatment))
     return 'Jam treatment harus format HH:MM (contoh 14:30).'
@@ -342,7 +364,14 @@ watch(() => props.open, (val) => {
           <div class="grid gap-4 md:grid-cols-2">
             <div class="grid gap-2">
               <Typography variant="label">Tgl Treatment <span class="text-red-500">*</span></Typography>
-              <Input v-model="form.tgl_treatment" type="date" required class="h-11" />
+              <Input
+                v-model="form.tgl_treatment"
+                type="date"
+                :min="minBookingDate"
+                :max="maxBookingDate"
+                required
+                class="h-11"
+              />
             </div>
             <div class="grid gap-2">
               <Typography variant="label">Jam Treatment <span class="text-red-500">*</span></Typography>

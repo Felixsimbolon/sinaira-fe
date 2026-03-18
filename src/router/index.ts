@@ -20,6 +20,11 @@ const router = createRouter({
       name: 'booking-create',
       component: () => import('../views/booking/BookingCreateView.vue'),
     },
+    {
+      path: '/review/create',
+      name: 'review-create',
+      component: () => import('../views/review/ReviewCreateView.vue'),
+    },
 
     // ── Admin: login (public) ──────────────────────────────────────
     {
@@ -92,6 +97,7 @@ const router = createRouter({
           path: 'my-sessions',
           name: 'admin-my-sessions',
           component: () => import('../views/admin/MySessionsView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
         },
         {
           path: 'bookings',
@@ -102,6 +108,17 @@ const router = createRouter({
           path: 'bookings/:bookingId',
           name: 'admin-bookings-detail',
           component: () => import('../views/admin/BookingDetailView.vue'),
+        },
+        {
+          path: 'reviews',
+          name: 'admin-reviews',
+          component: () => import('../views/admin/ReviewListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
+        },
+        {
+          path: 'performance-summary',
+          name: 'admin-performance-summary',
+          component: () => import('../views/admin/TherapistPerformanceSummaryView.vue'),
         },
         {
           path: 'layanan',
@@ -123,6 +140,13 @@ const router = createRouter({
         },
       ],
     },
+
+    // ── 404 catch-all ────────────────────────────────────────────────
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('../views/NotFoundView.vue'),
+    },
   ],
 })
 
@@ -141,6 +165,14 @@ router.beforeEach((to) => {
   if (to.meta.disallowTherapist && authStore.currentRole === 'THERAPIST') {
     // Therapist diarahkan ke halaman Sesi Saya sebagai home mereka.
     return { name: 'admin-my-sessions' }
+  }
+
+  if (Array.isArray(to.meta.allowedRoles)) {
+    const role = authStore.currentRole
+    const allowedRoles = to.meta.allowedRoles as string[]
+    if (!role || !allowedRoles.includes(role)) {
+      return { name: 'admin-dashboard' }
+    }
   }
 })
 

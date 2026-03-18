@@ -2,7 +2,13 @@
 import { computed } from 'vue'
 import Typography from '@/components/common/Typography.vue'
 import SlotBlock from './SlotBlock.vue'
-import { buildTimeRows, getCellStyleForTime, normalizeTime, resolveTimeWindow } from '@/lib/timetable'
+import {
+  buildTimeRows,
+  getCellStyleForTime,
+  getStatusColorClass,
+  normalizeTime,
+  resolveTimeWindow,
+} from '@/lib/timetable'
 import type { ResolvedTimetableData } from '@/types/therapistTimetable'
 
 const props = defineProps<{
@@ -19,27 +25,21 @@ function toDayLabel(date: string) {
   return dt.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: '2-digit' })
 }
 
-function cellStyleClass(status: 'available' | 'unavailable', source: 'default' | 'weekly' | 'override') {
-  if (status === 'unavailable') return 'bg-red-100/80 border-red-200'
-  if (source === 'override') return 'bg-amber-100/80 border-amber-200'
-  if (source === 'weekly') return 'bg-blue-100/80 border-blue-200'
-  return 'bg-green-100/80 border-green-200'
-}
-
 function getClassForCell(item: NonNullable<typeof days.value>[number], time: string) {
   const style = getCellStyleForTime(item, time)
   if (!style) return 'border-transparent'
-  return cellStyleClass(style.status, style.source)
+  return getStatusColorClass(style.status)
 }
 </script>
 
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-center gap-2">
-      <SlotBlock status="available" source="default">default</SlotBlock>
-      <SlotBlock status="available" source="weekly">weekly</SlotBlock>
-      <SlotBlock status="available" source="override">override</SlotBlock>
+      <SlotBlock status="available" source="default">available</SlotBlock>
       <SlotBlock status="unavailable" source="override">unavailable</SlotBlock>
+      <span class="inline-flex items-center rounded border border-grey-200 bg-grey-50 px-2 py-0.5 text-xs font-medium text-grey-700">source: default</span>
+      <span class="inline-flex items-center rounded border border-grey-200 bg-grey-50 px-2 py-0.5 text-xs font-medium text-grey-700">source: weekly</span>
+      <span class="inline-flex items-center rounded border border-grey-200 bg-grey-50 px-2 py-0.5 text-xs font-medium text-grey-700">source: override</span>
       <Typography variant="c1" color="text-grey-500">
         Grid {{ normalizeTime(timeWindow.grid_start) }}-{{ normalizeTime(timeWindow.grid_end) }}
       </Typography>
