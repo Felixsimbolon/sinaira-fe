@@ -25,7 +25,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import { canAssignTherapist, getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
-import { formatChangeDateTime, formatChangeValue } from '@/lib/bookingChangeLogs'
+import { formatChangeDateTime, formatChangeValue, formatFieldName } from '@/lib/bookingChangeLogs'
 import type {
   BookingChangeLogItem,
   BookingCreatePayload,
@@ -700,7 +700,7 @@ onMounted(async () => {
                 <!-- Content -->
                 <div class="-mt-0.5 min-w-0">
                   <p class="text-sm text-grey-800">
-                    <span class="font-medium">{{ item.field_name }}</span>
+                    <span class="font-medium">{{ formatFieldName(item.field_name) }}</span>
                     <template v-if="item.old_value"> dari <span class="text-grey-500">{{ formatChangeValue(item.old_value) }}</span></template>
                     → <span class="font-medium">{{ formatChangeValue(item.new_value) }}</span>
                   </p>
