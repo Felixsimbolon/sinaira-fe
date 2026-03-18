@@ -4,6 +4,13 @@ import { useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { generateAdminBookingReviewLink, getAdminBookings, updateAdminBookingStatus } from '@/api/booking'
 import type { AdminBookingReviewLinkResponse } from '@/api/booking'
 
@@ -459,45 +466,50 @@ onMounted(fetchBookings)
       </div>
     </div>
 
-    <div v-if="selectedReviewLink" class="rounded-lg border bg-white p-6">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Typography variant="h5">QR Review Customer</Typography>
-          <Typography variant="b3" color="text-grey-500" class="mt-1">
+    <Dialog :open="Boolean(selectedReviewLink)" @update:open="(v) => { if (!v) selectedReviewLink = null }">
+      <DialogContent class="max-w-5xl p-8">
+        <DialogHeader>
+          <DialogTitle>QR Review Customer</DialogTitle>
+          <DialogDescription v-if="selectedReviewLink">
             Booking {{ selectedReviewLink.booking_id }} • {{ selectedReviewLink.customer_name }}
-          </Typography>
-        </div>
-        <Button variant="outline" @click="selectedReviewLink = null">Tutup</Button>
-      </div>
+          </DialogDescription>
+        </DialogHeader>
 
-      <div class="mt-5 grid gap-6 md:grid-cols-[300px_1fr]">
-        <div class="rounded-xl border bg-grey-50 p-3">
-          <img v-if="qrImageUrl" :src="qrImageUrl" alt="QR Review" class="mx-auto h-[280px] w-[280px] rounded-lg bg-white p-2" >
-        </div>
-
-        <div class="space-y-3">
-          <Typography variant="b3" color="text-grey-600">
-            Therapist: {{ selectedReviewLink.therapist_name }}
-          </Typography>
-          <Typography variant="b3" color="text-grey-600">
-            Nomor WA: {{ selectedReviewLink.customer_phone }}
-          </Typography>
-
-          <Input :model-value="selectedReviewLink.review_url" readonly />
-
-          <div class="flex flex-wrap gap-2">
-            <Button @click="openWhatsappWithReviewLink(selectedReviewLink)">Kirim ke WhatsApp</Button>
-            <Button variant="outline" @click="copyReviewLink">Salin Link</Button>
+        <div v-if="selectedReviewLink" class="grid gap-8 md:grid-cols-[360px_1fr]">
+          <div class="rounded-xl border bg-grey-50 p-3">
+            <img
+              v-if="qrImageUrl"
+              :src="qrImageUrl"
+              alt="QR Review"
+              class="mx-auto h-[340px] w-[340px] rounded-lg bg-white p-2"
+            >
           </div>
 
-          <div v-if="qrActionSuccess" class="rounded-xl border border-green-200 bg-green-50 px-3 py-2">
-            <Typography variant="c2" color="text-green-700">{{ qrActionSuccess }}</Typography>
-          </div>
-          <div v-if="qrActionError" class="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
-            <Typography variant="c2" color="text-red-700">{{ qrActionError }}</Typography>
+          <div class="space-y-3">
+            <Typography variant="b3" color="text-grey-600">
+              Therapist: {{ selectedReviewLink.therapist_name }}
+            </Typography>
+            <Typography variant="b3" color="text-grey-600">
+              Nomor WA: {{ selectedReviewLink.customer_phone }}
+            </Typography>
+
+            <Input :model-value="selectedReviewLink.review_url" readonly />
+
+            <div class="flex flex-wrap gap-2">
+              <Button @click="openWhatsappWithReviewLink(selectedReviewLink)">Kirim ke WhatsApp</Button>
+              <Button variant="outline" @click="copyReviewLink">Salin Link</Button>
+              <Button variant="outline" @click="selectedReviewLink = null">Tutup</Button>
+            </div>
+
+            <div v-if="qrActionSuccess" class="rounded-xl border border-green-200 bg-green-50 px-3 py-2">
+              <Typography variant="c2" color="text-green-700">{{ qrActionSuccess }}</Typography>
+            </div>
+            <div v-if="qrActionError" class="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+              <Typography variant="c2" color="text-red-700">{{ qrActionError }}</Typography>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

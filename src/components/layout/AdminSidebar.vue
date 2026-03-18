@@ -123,7 +123,7 @@ const filteredSidebarMenu = computed(() => {
   return sidebarMenu
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !disallowedPaths.has(item.to)),
+      items: group.items.filter((item) => !item.therapistOnly && !disallowedPaths.has(item.to)),
     }))
     .filter((group) => group.items.length > 0)
 })

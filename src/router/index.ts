@@ -97,6 +97,7 @@ const router = createRouter({
           path: 'my-sessions',
           name: 'admin-my-sessions',
           component: () => import('../views/admin/MySessionsView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
         },
         {
           path: 'bookings',
@@ -138,6 +139,13 @@ const router = createRouter({
           meta: { disallowTherapist: true },
         },
       ],
+    },
+
+    // ── 404 catch-all ────────────────────────────────────────────────
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('../views/NotFoundView.vue'),
     },
   ],
 })
