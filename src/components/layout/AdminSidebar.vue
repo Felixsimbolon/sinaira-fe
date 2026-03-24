@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import {
   Sidebar,
@@ -31,7 +31,6 @@ import {
 } from 'lucide-vue-next'
 
 const route = useRoute()
-const router = useRouter()
 const authStore = useAuthStore()
 
 interface SidebarItem {
@@ -132,9 +131,8 @@ function isActive(to: string): boolean {
   return route.path === to
 }
 
-function handleLogout() {
-  authStore.clearAuth()
-  router.push('/admin/login')
+async function handleLogout() {
+  await authStore.logout()
 }
 </script>
 
