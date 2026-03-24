@@ -103,6 +103,7 @@ export function generateAdminBookingReviewLink(bookingId: string) {
   status?: BookingStatus
   harga?: number
   total_pembayaran?: number
+  cancellation_reason?: string
 }
 
 export function updateAdminBookingStatus(
@@ -180,6 +181,10 @@ export function getTherapistsByDistance(bookingId: string) {
 
 export function geocodeBookingById(bookingId: string) {
   return apiClient.post<GeocodeBookingResponse>(`/api/admin/bookings/${bookingId}/geocode/`)
+}
+
+export function geocodeAdminBookingDetail(bookingId: string) {
+  return geocodeBookingById(bookingId)
 }
 
 export function getBookingChangeLogs(bookingId: string) {

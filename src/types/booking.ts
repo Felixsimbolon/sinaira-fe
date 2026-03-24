@@ -73,6 +73,7 @@ export interface BookingListItem {
   status: BookingStatus
   has_review: boolean
   harga?: string | number | null
+  total_pembayaran?: string | number | null
   therapist?: TherapistInfo | null
 }
 
@@ -111,6 +112,7 @@ export interface BookingDetail {
   status: BookingStatus
   therapist: TherapistInfo | null
   notes: string
+  cancellation_reason?: string | null
   voucher_code?: string
   created_at: string
   updated_at: string
@@ -123,7 +125,10 @@ export interface TherapistDistanceItem {
   kota: string
   kelurahan?: string
   kecamatan?: string
-  distance_km: number
+  distance_km: number | null
+  is_available: boolean
+  availability_label: string
+  availability_reason: string | null
 }
 
 export interface BookingChangeLogActor {

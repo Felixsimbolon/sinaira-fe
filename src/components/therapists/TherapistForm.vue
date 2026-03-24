@@ -14,6 +14,8 @@ const props = defineProps<{
     username: string
     email: string
     no_hp: string
+    alamat: string
+    address: string
     kelurahan: string
     kecamatan: string
     kota: string
@@ -21,7 +23,6 @@ const props = defineProps<{
     longitude: number | string
     license_number: string
     specialization: string
-    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean
@@ -37,6 +38,7 @@ const emit = defineEmits<{
     email: string
     password: string
     no_hp: string
+    alamat: string
     kelurahan: string
     kecamatan: string
     kota: string
@@ -45,7 +47,6 @@ const emit = defineEmits<{
     // therapist profile fields
     license_number: string
     specialization: string
-    address: string
     years_experience: number
     consultation_rate: number
     is_active: boolean
@@ -61,6 +62,7 @@ const form = ref({
   email: '',
   password: '',
   no_hp: '',
+  alamat: '',
   kelurahan: '',
   kecamatan: '',
   kota: '',
@@ -69,7 +71,6 @@ const form = ref({
   // therapist fields
   license_number: '',
   specialization: '',
-  address: '',
   years_experience: '' as unknown as number | '',
   consultation_rate: '' as unknown as number | '',
   is_active: true,
@@ -83,7 +84,7 @@ const touched = ref({
   password: false,
   no_hp: false,
   license_number: false,
-  address: false,
+  alamat: false,
   specialization: false,
   years_experience: false,
   consultation_rate: false,
@@ -94,9 +95,11 @@ watch(
   () => props.initial,
   (val) => {
     if (!val) return
+    const mappedAlamat = val.alamat ?? val.address ?? form.value.alamat
     form.value = {
       ...form.value,
       ...val,
+      alamat: mappedAlamat,
       latitude: val.latitude != null ? String(val.latitude) : form.value.latitude,
       longitude: val.longitude != null ? String(val.longitude) : form.value.longitude,
       years_experience: (val.years_experience ?? form.value.years_experience) as number | '',
@@ -188,7 +191,7 @@ function touchAll() {
     password: props.mode !== 'edit',
     no_hp: true,
     license_number: true,
-    address: true,
+    alamat: true,
     specialization: true,
     years_experience: true,
     consultation_rate: true,
@@ -205,6 +208,7 @@ function handleSubmit() {
     email: form.value.email.trim(),
     password: form.value.password,
     no_hp: form.value.no_hp.trim(),
+    alamat: form.value.alamat.trim(),
     kelurahan: form.value.kelurahan.trim(),
     kecamatan: form.value.kecamatan.trim(),
     kota: form.value.kota.trim(),
@@ -212,7 +216,6 @@ function handleSubmit() {
     longitude: form.value.longitude,
     license_number: form.value.license_number.trim(),
     specialization: form.value.specialization.trim(),
-    address: form.value.address.trim(),
     years_experience: Number(form.value.years_experience),
     consultation_rate: Number(form.value.consultation_rate),
     is_active: form.value.is_active,
@@ -329,6 +332,21 @@ function handleSubmit() {
         />
       </div>
 
+      <div class="flex flex-col gap-1.5 md:col-span-2">
+        <Typography variant="label" as="label" for="alamat">
+          Alamat
+        </Typography>
+        <textarea
+          id="alamat"
+          v-model="form.alamat"
+          rows="4"
+          class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
+          placeholder="Masukkan alamat lengkap terapis"
+          :disabled="isLoading"
+          @blur="markTouched('alamat')"
+        />
+      </div>
+
       <div class="flex flex-col gap-1.5">
         <Typography variant="label" as="label" for="kecamatan">
           Kecamatan
@@ -395,23 +413,6 @@ function handleSubmit() {
         />
         <Typography v-if="fieldError('specialization')" variant="c1" color="text-red-500">
           {{ fieldError('specialization') }}
-        </Typography>
-      </div>
-
-      <!-- Alamat -->
-      <div class="flex flex-col gap-1.5 md:col-span-2">
-        <Typography variant="label" as="label" for="address">
-          Alamat
-        </Typography>
-        <Input
-          id="address"
-          v-model="form.address"
-          placeholder="contoh: Jl. Contoh No. 123, Jakarta"
-          :disabled="isLoading"
-          @blur="markTouched('address')"
-        />
-        <Typography v-if="fieldError('address')" variant="c1" color="text-red-500">
-          {{ fieldError('address') }}
         </Typography>
       </div>
 

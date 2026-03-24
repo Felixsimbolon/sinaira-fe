@@ -4,6 +4,13 @@ import { useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { generateAdminBookingReviewLink, getAdminBookings, updateAdminBookingStatus } from '@/api/booking'
 import type { AdminBookingReviewLinkResponse } from '@/api/booking'
 
@@ -122,9 +129,44 @@ async function handleQuickStatusUpdate(booking: BookingListItem) {
   const nextStatus = selectedStatusByBookingId[booking.booking_id]
   if (!nextStatus) return
 
+  let statusPayload: BookingStatus | { status: BookingStatus; harga: number; total_pembayaran: number } = nextStatus
+
   if (nextStatus === 'ASSIGNED') {
     actionErrorMessage.value = 'Pilih therapist dulu lewat Assign Therapist sebelum status menjadi ASSIGNED.'
     return
+  }
+
+  if (nextStatus === 'PAID') {
+    const defaultHarga = Number(booking.harga ?? 0)
+    const hargaInput = window.prompt(
+      'Masukkan harga layanan (Rp, tanpa ongkir):',
+      Number.isFinite(defaultHarga) && defaultHarga > 0 ? String(defaultHarga) : '',
+    )
+    if (hargaInput === null) return
+
+    const totalHarga = Number(hargaInput)
+    if (!Number.isFinite(totalHarga) || totalHarga <= 0) {
+      actionErrorMessage.value = 'Total harga harus berupa angka dan lebih besar dari 0.'
+      return
+    }
+
+    const totalPembayaranInput = window.prompt(
+      'Masukkan total pembayaran (Rp, termasuk ongkir/penyesuaian):',
+      String(totalHarga),
+    )
+    if (totalPembayaranInput === null) return
+
+    const totalPembayaran = Number(totalPembayaranInput)
+    if (!Number.isFinite(totalPembayaran) || totalPembayaran <= 0) {
+      actionErrorMessage.value = 'Total pembayaran harus berupa angka dan lebih besar dari 0.'
+      return
+    }
+
+    statusPayload = {
+      status: 'PAID',
+      harga: totalHarga,
+      total_pembayaran: totalPembayaran,
+    }
   }
 
   actionErrorMessage.value = ''
@@ -132,8 +174,14 @@ async function handleQuickStatusUpdate(booking: BookingListItem) {
   updatingStatusByBookingId[booking.booking_id] = true
 
   try {
-    const { data } = await updateAdminBookingStatus(booking.booking_id, nextStatus)
+    const { data } = await updateAdminBookingStatus(booking.booking_id, statusPayload)
     booking.status = data.data.status
+
+    if (nextStatus === 'PAID' && typeof statusPayload !== 'string') {
+      booking.harga = statusPayload.harga
+      booking.total_pembayaran = statusPayload.total_pembayaran
+    }
+
     actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
 
     selectedStatusByBookingId[booking.booking_id] = ''
@@ -278,7 +326,7 @@ onMounted(fetchBookings)
             <th class="px-4 py-3 text-left font-medium text-grey-600">Layanan</th>
             <th class="px-4 py-3 text-left font-medium text-grey-600">Jadwal</th>
             <th class="px-4 py-3 text-left font-medium text-grey-600">Status</th>
-            <th class="px-4 py-3 text-left font-medium text-grey-600">Total</th>
+            <th class="px-4 py-3 text-left font-medium text-grey-600">Harga / Total Bayar</th>
             <th class="px-4 py-3 text-left font-medium text-grey-600">Update Status</th>
             <th class="px-4 py-3 text-center font-medium text-grey-600">Aksi</th>
           </tr>
@@ -319,7 +367,10 @@ onMounted(fetchBookings)
               </span>
             </td>
             <td class="px-4 py-3 text-left font-medium text-grey-900">
-              {{ formatCurrency(booking.harga ?? null) }}
+              <div class="space-y-0.5">
+                <div class="text-xs text-grey-500">Harga: {{ formatCurrency(booking.harga ?? null) }}</div>
+                <div>Total: {{ formatCurrency(booking.total_pembayaran ?? booking.harga ?? null) }}</div>
+              </div>
             </td>
             <td class="px-4 py-3">
               <div v-if="shouldShowStatusSelector(booking)" class="flex items-center gap-2">
@@ -415,45 +466,50 @@ onMounted(fetchBookings)
       </div>
     </div>
 
-    <div v-if="selectedReviewLink" class="rounded-lg border bg-white p-6">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Typography variant="h5">QR Review Customer</Typography>
-          <Typography variant="b3" color="text-grey-500" class="mt-1">
+    <Dialog :open="Boolean(selectedReviewLink)" @update:open="(v) => { if (!v) selectedReviewLink = null }">
+      <DialogContent class="max-w-5xl p-8">
+        <DialogHeader>
+          <DialogTitle>QR Review Customer</DialogTitle>
+          <DialogDescription v-if="selectedReviewLink">
             Booking {{ selectedReviewLink.booking_id }} • {{ selectedReviewLink.customer_name }}
-          </Typography>
-        </div>
-        <Button variant="outline" @click="selectedReviewLink = null">Tutup</Button>
-      </div>
+          </DialogDescription>
+        </DialogHeader>
 
-      <div class="mt-5 grid gap-6 md:grid-cols-[300px_1fr]">
-        <div class="rounded-xl border bg-grey-50 p-3">
-          <img v-if="qrImageUrl" :src="qrImageUrl" alt="QR Review" class="mx-auto h-[280px] w-[280px] rounded-lg bg-white p-2" >
-        </div>
-
-        <div class="space-y-3">
-          <Typography variant="b3" color="text-grey-600">
-            Therapist: {{ selectedReviewLink.therapist_name }}
-          </Typography>
-          <Typography variant="b3" color="text-grey-600">
-            Nomor WA: {{ selectedReviewLink.customer_phone }}
-          </Typography>
-
-          <Input :model-value="selectedReviewLink.review_url" readonly />
-
-          <div class="flex flex-wrap gap-2">
-            <Button @click="openWhatsappWithReviewLink(selectedReviewLink)">Kirim ke WhatsApp</Button>
-            <Button variant="outline" @click="copyReviewLink">Salin Link</Button>
+        <div v-if="selectedReviewLink" class="grid gap-8 md:grid-cols-[360px_1fr]">
+          <div class="rounded-xl border bg-grey-50 p-3">
+            <img
+              v-if="qrImageUrl"
+              :src="qrImageUrl"
+              alt="QR Review"
+              class="mx-auto h-[340px] w-[340px] rounded-lg bg-white p-2"
+            >
           </div>
 
-          <div v-if="qrActionSuccess" class="rounded-xl border border-green-200 bg-green-50 px-3 py-2">
-            <Typography variant="c2" color="text-green-700">{{ qrActionSuccess }}</Typography>
-          </div>
-          <div v-if="qrActionError" class="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
-            <Typography variant="c2" color="text-red-700">{{ qrActionError }}</Typography>
+          <div class="space-y-3">
+            <Typography variant="b3" color="text-grey-600">
+              Therapist: {{ selectedReviewLink.therapist_name }}
+            </Typography>
+            <Typography variant="b3" color="text-grey-600">
+              Nomor WA: {{ selectedReviewLink.customer_phone }}
+            </Typography>
+
+            <Input :model-value="selectedReviewLink.review_url" readonly />
+
+            <div class="flex flex-wrap gap-2">
+              <Button @click="openWhatsappWithReviewLink(selectedReviewLink)">Kirim ke WhatsApp</Button>
+              <Button variant="outline" @click="copyReviewLink">Salin Link</Button>
+              <Button variant="outline" @click="selectedReviewLink = null">Tutup</Button>
+            </div>
+
+            <div v-if="qrActionSuccess" class="rounded-xl border border-green-200 bg-green-50 px-3 py-2">
+              <Typography variant="c2" color="text-green-700">{{ qrActionSuccess }}</Typography>
+            </div>
+            <div v-if="qrActionError" class="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+              <Typography variant="c2" color="text-red-700">{{ qrActionError }}</Typography>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
