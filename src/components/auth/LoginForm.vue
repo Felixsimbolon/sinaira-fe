@@ -27,9 +27,7 @@ async function handleSubmit() {
     })
 
     // Store tokens & user info
-    localStorage.setItem('access_token', data.access)
-    localStorage.setItem('refresh_token', data.refresh)
-    authStore.setUser(data.user)
+    authStore.setAuth(data)
 
     // Notify parent view
     emit('login-success')

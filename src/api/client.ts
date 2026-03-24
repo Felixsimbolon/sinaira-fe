@@ -1,4 +1,9 @@
-import axios from 'axios'
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { getAccessToken, getRefreshToken, setAccessToken, useAuthStore } from '@/stores/auth'
+
+type RetriableRequestConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean
+}
 
 function normalizeApiBaseUrl(rawBaseUrl?: string) {
   const fallback = 'http://localhost:8000'
@@ -49,11 +54,56 @@ apiClient.interceptors.request.use((config) => {
     return config
   }
 
-  const token = localStorage.getItem('access_token')
+  const token = getAccessToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const status = error.response?.status
+    const originalRequest = error.config as RetriableRequestConfig | undefined
+
+    if (!originalRequest || status !== 401) {
+      return Promise.reject(error)
+    }
+
+    const requestUrl = originalRequest.url ?? ''
+    if (requestUrl === '/api/auth/token/refresh/' || originalRequest._retry) {
+      const authStore = useAuthStore()
+      await authStore.logout()
+      return Promise.reject(error)
+    }
+
+    const refresh = getRefreshToken()
+    if (!refresh) {
+      const authStore = useAuthStore()
+      await authStore.logout()
+      return Promise.reject(error)
+    }
+
+    originalRequest._retry = true
+
+    try {
+      const { data } = await axios.post<{ access: string }>(
+        `${apiClient.defaults.baseURL}/api/auth/token/refresh/`,
+        { refresh },
+        { headers: { 'Content-Type': 'application/json' } },
+      )
+
+      setAccessToken(data.access)
+      originalRequest.headers.Authorization = `Bearer ${data.access}`
+
+      return apiClient(originalRequest)
+    } catch (refreshError) {
+      const authStore = useAuthStore()
+      await authStore.logout()
+      return Promise.reject(refreshError)
+    }
+  },
+)
 
 export default apiClient
