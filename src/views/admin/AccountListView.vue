@@ -131,8 +131,9 @@ const statusOptions = [
       <Typography variant="b1" color="text-red-500">{{ errorMessage }}</Typography>
     </div>
 
-    <div v-else class="rounded-xl border bg-white">
-      <table class="min-w-full divide-y divide-grey-200 text-sm">
+    <div v-else class="rounded-xl border bg-white overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-190 w-full divide-y divide-grey-200 text-sm">
         <thead class="bg-grey-50">
           <tr>
             <th class="px-4 py-3 text-left font-medium text-grey-600">Nama</th>
@@ -186,7 +187,8 @@ const statusOptions = [
             </td>
           </tr>
         </tbody>
-      </table>
+        </table>
+      </div>
       <div v-if="filteredData.length" class="flex items-center justify-between border-t border-grey-200 px-4 py-3">
         <div class="flex items-center gap-3">
           <span class="text-xs text-grey-500">
@@ -209,7 +211,7 @@ const statusOptions = [
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
           </button>
-          <span class="text-xs text-grey-600 min-w-[60px] text-center">
+          <span class="text-xs text-grey-600 min-w-15 text-center">
             {{ currentPage + 1 }} / {{ totalPages }}
           </span>
           <button
