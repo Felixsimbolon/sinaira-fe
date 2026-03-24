@@ -30,9 +30,43 @@ const qrActionSuccess = ref('')
 const loadingQrBookingId = ref<string | null>(null)
 const selectedReviewLink = ref<AdminBookingReviewLinkResponse | null>(null)
 
+const REVIEW_FORM_BASE_URL = (
+  import.meta.env.VITE_REVIEW_FORM_BASE_URL ??
+  'https://sinaira-fe-staging.vercel.app/review/create'
+).replace(/\/+$/, '')
+
+function normalizeReviewUrl(reviewUrl: string) {
+  if (!reviewUrl) return ''
+
+  try {
+    const parsedUrl = new URL(reviewUrl)
+    const isLocalUrl = parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1'
+
+    if (!isLocalUrl) {
+      return parsedUrl.toString()
+    }
+
+    const targetUrl = new URL(REVIEW_FORM_BASE_URL)
+    const token = parsedUrl.searchParams.get('token')
+    if (token) {
+      targetUrl.searchParams.set('token', token)
+    }
+    return targetUrl.toString()
+  } catch {
+    if (!/localhost|127\.0\.0\.1/i.test(reviewUrl)) {
+      return reviewUrl
+    }
+
+    const tokenMatch = reviewUrl.match(/[?&]token=([^&]+)/)
+    return tokenMatch ? `${REVIEW_FORM_BASE_URL}?token=${tokenMatch[1]}` : REVIEW_FORM_BASE_URL
+  }
+}
+
+const normalizedReviewUrl = computed(() => normalizeReviewUrl(selectedReviewLink.value?.review_url ?? ''))
+
 const qrImageUrl = computed(() => {
-  if (!selectedReviewLink.value?.review_url) return ''
-  const data = encodeURIComponent(selectedReviewLink.value.review_url)
+  if (!normalizedReviewUrl.value) return ''
+  const data = encodeURIComponent(normalizedReviewUrl.value)
   return `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${data}`
 })
 const showModal = ref(false)
@@ -204,12 +238,14 @@ function normalizePhoneForWhatsapp(phone: string) {
 }
 
 function buildWhatsappMessage(payload: AdminBookingReviewLinkResponse) {
+  const resolvedReviewUrl = normalizeReviewUrl(payload.review_url)
+
   return [
     `Halo Kak ${payload.customer_name},`,
     '',
     `Terima kasih sudah treatment bersama Sènaira.`,
     `Mohon bantu isi review untuk booking ${payload.booking_id} di link berikut:`,
-    payload.review_url,
+    resolvedReviewUrl,
     '',
     'Terima kasih.',
   ].join('\n')
@@ -244,9 +280,9 @@ async function openReviewQr(bookingId: string) {
 }
 
 async function copyReviewLink() {
-  if (!selectedReviewLink.value?.review_url) return
+  if (!normalizedReviewUrl.value) return
   try {
-    await navigator.clipboard.writeText(selectedReviewLink.value.review_url)
+    await navigator.clipboard.writeText(normalizedReviewUrl.value)
     qrActionSuccess.value = 'Link review berhasil disalin.'
   } catch {
     qrActionError.value = 'Gagal menyalin link review.'
@@ -493,7 +529,7 @@ onMounted(fetchBookings)
               Nomor WA: {{ selectedReviewLink.customer_phone }}
             </Typography>
 
-            <Input :model-value="selectedReviewLink.review_url" readonly />
+            <Input :model-value="normalizedReviewUrl" readonly />
 
             <div class="flex flex-wrap gap-2">
               <Button @click="openWhatsappWithReviewLink(selectedReviewLink)">Kirim ke WhatsApp</Button>
