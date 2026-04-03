@@ -14,7 +14,55 @@ export function parseTimeToMinutes(value: string) {
   const normalized = normalizeTime(value)
   if (!/^\d{2}:\d{2}$/.test(normalized)) return -1
   const [h = -1, m = -1] = normalized.split(':').map(Number)
+  if (h < 0 || h > 23 || m < 0 || m > 59) return -1
   return h * 60 + m
+}
+
+export function isHalfHourAligned(value: string) {
+  const minute = parseTimeToMinutes(value)
+  if (minute < 0) return false
+  return minute % 30 === 0
+}
+
+export function getStatusColorClass(status: 'available' | 'unavailable') {
+  if (status === 'unavailable') return 'bg-red-100/80 border-red-200'
+  return 'bg-green-100/80 border-green-200'
+}
+
+export function computeSlotGridPosition(
+  startTime: string,
+  endTime: string,
+  gridStart: string,
+  stepMinutes = 30,
+) {
+  const startMinute = parseTimeToMinutes(startTime)
+  const endMinute = parseTimeToMinutes(endTime)
+  const gridStartMinute = parseTimeToMinutes(gridStart)
+
+  if (startMinute < 0 || endMinute < 0 || gridStartMinute < 0 || stepMinutes <= 0) return null
+
+  // Explicitly compute the block with absolute minutes to avoid off-by-one clipping.
+  const startIndex = (startMinute - gridStartMinute) / stepMinutes
+  const endIndex = (endMinute - gridStartMinute) / stepMinutes
+  const span = endIndex - startIndex
+
+  if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex) || span <= 0) return null
+
+  return {
+    startIndex,
+    endIndex,
+    span,
+  }
+}
+
+export function getSlotSpanCellCount(startTime: string, endTime: string, stepMinutes = 30) {
+  const startMinute = parseTimeToMinutes(startTime)
+  const endMinute = parseTimeToMinutes(endTime)
+  if (startMinute < 0 || endMinute < 0 || stepMinutes <= 0) return 0
+  if (endMinute <= startMinute) return 0
+  const span = (endMinute - startMinute) / stepMinutes
+  if (!Number.isInteger(span)) return 0
+  return span
 }
 
 export function resolveTimeWindow(data: Partial<ResolvedTimetableData> | null | undefined): TimetableTimeWindow {
@@ -48,10 +96,13 @@ export function getCellStyleForTime(item: ResolvedTimetableItem, time: string) {
   }
 
   const minute = parseTimeToMinutes(time)
+  if (minute < 0 || minute % 30 !== 0) return null
+  const currentIndex = minute / 30
+
   const slot = item.slots.find((s) => {
-    const start = parseTimeToMinutes(s.start_time)
-    const end = parseTimeToMinutes(s.end_time)
-    return minute >= start && minute < end
+    const position = computeSlotGridPosition(s.start_time, s.end_time, '00:00', 30)
+    if (!position) return false
+    return currentIndex >= position.startIndex && currentIndex < position.endIndex
   })
 
   if (!slot) return null
@@ -75,6 +126,9 @@ export function validateTimetableSlotTime(startTime: string, endTime: string, gr
   const gridMax = parseTimeToMinutes(gridEnd)
 
   if (start < 0 || end < 0) return 'Format jam tidak valid.'
+  if (!isHalfHourAligned(startTime) || !isHalfHourAligned(endTime)) {
+    return 'Jam hanya boleh menggunakan menit 00 atau 30.'
+  }
   if (start >= end) return 'Jam mulai harus lebih kecil dari jam selesai.'
   if (start < gridMin || end > gridMax) return `Slot harus berada dalam rentang ${normalizeTime(gridStart)}-${normalizeTime(gridEnd)}.`
   return ''

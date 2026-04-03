@@ -1,4 +1,9 @@
-import axios from 'axios'
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { getAccessToken, getRefreshToken, setAccessToken, useAuthStore } from '@/stores/auth'
+
+type RetriableRequestConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean
+}
 
 function normalizeApiBaseUrl(rawBaseUrl?: string) {
   const fallback = 'http://localhost:8000'
@@ -20,8 +25,28 @@ const apiClient = axios.create({
   },
 })
 
+function isPublicEndpoint(url: string, method: string) {
+  const normalizedMethod = method.toLowerCase()
+
+  if (url === '/api/auth/login/' && normalizedMethod === 'post') return true
+  if (url === '/api/auth/token/refresh/' && normalizedMethod === 'post') return true
+
+  if (url === '/api/reviews/context/' && normalizedMethod === 'get') return true
+  if (url === '/api/reviews/' && normalizedMethod === 'post') return true
+
+  return false
+}
+
 // ── Request interceptor: attach Bearer token ─────────────────────────
 apiClient.interceptors.request.use((config) => {
+  const url = config.url ?? ''
+  const method = config.method ?? 'get'
+
+  if (isPublicEndpoint(url, method)) {
+    if (config.headers?.Authorization) {
+      delete config.headers.Authorization
+    }
+  }
   const requestUrl = `${config.baseURL ?? ''}${config.url ?? ''}`
   const isPublicBookingEndpoint = /\/api\/bookings(\/|\?|$)/i.test(requestUrl)
 
@@ -29,11 +54,56 @@ apiClient.interceptors.request.use((config) => {
     return config
   }
 
-  const token = localStorage.getItem('access_token')
+  const token = getAccessToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const status = error.response?.status
+    const originalRequest = error.config as RetriableRequestConfig | undefined
+
+    if (!originalRequest || status !== 401) {
+      return Promise.reject(error)
+    }
+
+    const requestUrl = originalRequest.url ?? ''
+    if (requestUrl === '/api/auth/token/refresh/' || originalRequest._retry) {
+      const authStore = useAuthStore()
+      await authStore.logout()
+      return Promise.reject(error)
+    }
+
+    const refresh = getRefreshToken()
+    if (!refresh) {
+      const authStore = useAuthStore()
+      await authStore.logout()
+      return Promise.reject(error)
+    }
+
+    originalRequest._retry = true
+
+    try {
+      const { data } = await axios.post<{ access: string }>(
+        `${apiClient.defaults.baseURL}/api/auth/token/refresh/`,
+        { refresh },
+        { headers: { 'Content-Type': 'application/json' } },
+      )
+
+      setAccessToken(data.access)
+      originalRequest.headers.Authorization = `Bearer ${data.access}`
+
+      return apiClient(originalRequest)
+    } catch (refreshError) {
+      const authStore = useAuthStore()
+      await authStore.logout()
+      return Promise.reject(refreshError)
+    }
+  },
+)
 
 export default apiClient

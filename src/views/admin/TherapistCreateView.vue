@@ -19,6 +19,7 @@ async function handleSubmit(data: {
   email: string
   password: string
   no_hp: string
+  alamat: string
   kelurahan: string
   kecamatan: string
   kota: string
@@ -50,8 +51,7 @@ async function handleSubmit(data: {
       name: data.name,
       email: data.email,
       no_hp: data.no_hp,
-      // Backend expects `alamat` for full address text; map from form.address
-      alamat: data.address,
+      alamat: data.alamat.trim(),
       kelurahan: data.kelurahan || undefined,
       kecamatan: data.kecamatan || undefined,
       kota: data.kota || undefined,

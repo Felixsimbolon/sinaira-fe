@@ -8,8 +8,6 @@ const props = defineProps<{
 
 const badgeClass = computed(() => {
   if (props.status === 'unavailable') return 'bg-red-100 border-red-300 text-red-700'
-  if (props.source === 'override') return 'bg-amber-100 border-amber-300 text-amber-700'
-  if (props.source === 'weekly') return 'bg-blue-100 border-blue-300 text-blue-700'
   return 'bg-green-100 border-green-300 text-green-700'
 })
 </script>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import {
   assignTherapistToBooking,
-  geocodeBookingById,
+  geocodeAdminBookingDetail,
   getAdminBookingDetail,
   getBookingChangeLogs,
   getTherapistsByDistance,
@@ -24,8 +24,16 @@ import {
 } from '@/api/booking'
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/lib/apiError'
+import { getManualGeocodeErrorMessage, runManualBookingGeocode } from '@/lib/bookingGeocode'
 import { canAssignTherapist, getAllowedStatusTransitions, isAdminLikeRole } from '@/lib/bookingTransitions'
 import { formatChangeDateTime, formatChangeValue, formatFieldName } from '@/lib/bookingChangeLogs'
+import {
+  formatTherapistDistance,
+  getTherapistAvailabilityLabel,
+  getTherapistBadgeClass,
+  getTherapistCardClass,
+  prepareAssignCandidates,
+} from '@/lib/assignTherapistCandidates'
 import type {
   BookingChangeLogItem,
   BookingCreatePayload,
@@ -46,6 +54,14 @@ const actionSuccessMessage = ref('')
 
 const statusToUpdate = ref<BookingStatus | ''>('')
 const isUpdatingStatus = ref(false)
+const cancellationReasonDraft = ref('')
+const cancellationReasonError = ref('')
+const isPaidDialogOpen = ref(false)
+const paidUpdateForm = reactive({
+  harga: '',
+  total_pembayaran: '',
+})
+const isSubmittingPaidUpdate = ref(false)
 
 const nearbyTherapists = ref<TherapistDistanceItem[]>([])
 const isLoadingNearbyTherapists = ref(false)
@@ -55,9 +71,12 @@ const isAssigningTherapist = ref(false)
 
 const isSavingFullUpdate = ref(false)
 const isGeocoding = ref(false)
+const isManualGeocoding = ref(false)
 const isLoadingChangeLogs = ref(false)
 const changeLogsError = ref('')
 const bookingChangeLogs = ref<BookingChangeLogItem[]>([])
+const geocodeToast = ref<{ type: 'success' | 'error'; message: string } | null>(null)
+let geocodeToastTimer: ReturnType<typeof setTimeout> | null = null
 
 const fullUpdateForm = reactive<BookingCreatePayload>({
   nama: '',
@@ -100,6 +119,16 @@ const statusOptions = computed(() => {
 const canShowAssignTherapistAction = computed(() => {
   if (!booking.value) return false
   return canAssignTherapist(authStore.currentRole, booking.value.status)
+})
+const canShowManualGeocodeAction = computed(() => isAdminRole.value && Boolean(booking.value?.booking_id))
+const assignCandidates = computed(() => prepareAssignCandidates(nearbyTherapists.value))
+const selectedAssignCandidate = computed(
+  () => assignCandidates.value.find((item) => String(item.id) === therapistIdToAssign.value) || null,
+)
+const isCancelledTarget = computed(() => statusToUpdate.value === 'CANCELLED')
+
+watch(statusToUpdate, () => {
+  cancellationReasonError.value = ''
 })
 
 function formatStatusLabel(status: BookingStatus) {
@@ -146,6 +175,25 @@ function resetActionMessages() {
   actionSuccessMessage.value = ''
 }
 
+function getCancellationReasonBackendError(error: any): string {
+  const backendFieldError = error?.response?.data?.cancellation_reason
+  if (Array.isArray(backendFieldError) && backendFieldError.length > 0) {
+    return String(backendFieldError[0])
+  }
+  if (typeof backendFieldError === 'string' && backendFieldError.trim()) {
+    return backendFieldError
+  }
+  return ''
+}
+
+function showGeocodeToast(type: 'success' | 'error', message: string) {
+  geocodeToast.value = { type, message }
+  if (geocodeToastTimer) clearTimeout(geocodeToastTimer)
+  geocodeToastTimer = setTimeout(() => {
+    geocodeToast.value = null
+  }, 2800)
+}
+
 function syncFullUpdateForm(detail: BookingDetail) {
   fullUpdateForm.nama = detail.nama
   fullUpdateForm.alamat = detail.alamat
@@ -169,6 +217,64 @@ function normalizeLatLng(value: number | string | undefined) {
   if (value === '' || value === undefined) return undefined
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function toNumberOrNull(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function openPaidDialog() {
+  if (!booking.value) return
+
+  const defaultHarga = toNumberOrNull(booking.value.harga)
+  const defaultTotal = toNumberOrNull(booking.value.total_pembayaran) ?? defaultHarga
+
+  paidUpdateForm.harga = defaultHarga !== null ? String(defaultHarga) : ''
+  paidUpdateForm.total_pembayaran = defaultTotal !== null ? String(defaultTotal) : ''
+  isPaidDialogOpen.value = true
+}
+
+async function handleConfirmPaidStatus() {
+  if (!booking.value) return
+
+  const harga = Number(paidUpdateForm.harga)
+  const totalPembayaran = Number(paidUpdateForm.total_pembayaran)
+
+  if (!Number.isFinite(harga) || harga <= 0) {
+    actionErrorMessage.value = 'Harga wajib diisi dan harus lebih besar dari 0.'
+    return
+  }
+
+  if (!Number.isFinite(totalPembayaran) || totalPembayaran <= 0) {
+    actionErrorMessage.value = 'Total pembayaran wajib diisi dan harus lebih besar dari 0.'
+    return
+  }
+
+  resetActionMessages()
+  isSubmittingPaidUpdate.value = true
+
+  try {
+    const bookingId = booking.value.booking_id
+    const { data } = await updateAdminBookingStatus(bookingId, {
+      status: 'PAID',
+      harga,
+      total_pembayaran: totalPembayaran,
+    })
+
+    booking.value.status = data.data.status
+    booking.value.harga = harga
+    booking.value.total_pembayaran = totalPembayaran
+    actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
+    statusToUpdate.value = ''
+    isPaidDialogOpen.value = false
+    await fetchChangeLogs()
+  } catch (error: any) {
+    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal memperbarui status booking.')
+  } finally {
+    isSubmittingPaidUpdate.value = false
+  }
 }
 
 async function fetchChangeLogs() {
@@ -228,7 +334,7 @@ async function handleGeocode() {
 
   isGeocoding.value = true
   try {
-    const { data } = await geocodeBookingById(booking.value.booking_id)
+    const { data } = await geocodeAdminBookingDetail(booking.value.booking_id)
     fullUpdateForm.latitude = data.data.latitude
     fullUpdateForm.longitude = data.data.longitude
     await fetchDetail()
@@ -237,6 +343,45 @@ async function handleGeocode() {
     actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal mencari koordinat alamat.')
   } finally {
     isGeocoding.value = false
+  }
+}
+
+async function handleManualGeocode() {
+  if (!canShowManualGeocodeAction.value || !booking.value || isManualGeocoding.value) return
+
+  if (!booking.value.alamat?.trim() || !booking.value.kota?.trim()) {
+    const msg = 'Alamat booking belum lengkap. Geocode manual tidak dapat diproses.'
+    actionErrorMessage.value = msg
+    showGeocodeToast('error', msg)
+    return
+  }
+
+  const confirmed = window.confirm('Jalankan geocode manual untuk update koordinat booking ini?')
+  if (!confirmed) return
+
+  resetActionMessages()
+  isManualGeocoding.value = true
+
+  try {
+    const successMessage = await runManualBookingGeocode({
+      bookingId: booking.value.booking_id,
+      geocodeRequest: geocodeAdminBookingDetail,
+      refreshDetail: fetchDetail,
+      updateCoordinates: ({ latitude, longitude }) => {
+        if (!booking.value) return
+        booking.value.latitude = latitude
+        booking.value.longitude = longitude
+      },
+    })
+
+    actionSuccessMessage.value = successMessage
+    showGeocodeToast('success', successMessage)
+  } catch (error: any) {
+    const msg = getManualGeocodeErrorMessage(error)
+    actionErrorMessage.value = msg
+    showGeocodeToast('error', msg)
+  } finally {
+    isManualGeocoding.value = false
   }
 }
 
@@ -284,12 +429,27 @@ async function openAssignTherapistModal() {
 async function handleUpdateStatus() {
   if (!booking.value || !statusToUpdate.value) return
 
+  const targetStatus = statusToUpdate.value
+  const confirmed = window.confirm(`Ubah status booking menjadi "${formatStatusLabel(targetStatus)}"?`)
+  if (!confirmed) return
+
   resetActionMessages()
+  cancellationReasonError.value = ''
   isUpdatingStatus.value = true
 
   try {
     const bookingId = booking.value.booking_id
     const targetStatus = statusToUpdate.value
+
+    if (isAdminRole.value && targetStatus === 'PAID') {
+      openPaidDialog()
+      return
+    }
+
+    if (isAdminRole.value && targetStatus === 'ASSIGNED') {
+      actionErrorMessage.value = 'Pilih therapist dulu lewat Assign Therapist sebelum status menjadi ASSIGNED.'
+      return
+    }
 
     if (authStore.currentRole === 'THERAPIST') {
       if (targetStatus !== 'CHECKED_IN' && targetStatus !== 'CHECKED_OUT') {
@@ -301,14 +461,30 @@ async function handleUpdateStatus() {
       booking.value.status = data.data.status
       actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
     } else {
-      const { data } = await updateAdminBookingStatus(bookingId, targetStatus)
+      const trimmedCancellationReason = cancellationReasonDraft.value.trim()
+      if (targetStatus === 'CANCELLED' && !trimmedCancellationReason) {
+        cancellationReasonError.value = 'Alasan pembatalan wajib diisi saat status CANCELLED.'
+        return
+      }
+
+      const statusPayload =
+        targetStatus === 'CANCELLED'
+          ? { status: targetStatus, cancellation_reason: trimmedCancellationReason }
+          : { status: targetStatus }
+
+      const { data } = await updateAdminBookingStatus(bookingId, statusPayload)
       booking.value.status = data.data.status
+      booking.value.cancellation_reason = targetStatus === 'CANCELLED' ? trimmedCancellationReason : booking.value.cancellation_reason
       actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
     }
 
     statusToUpdate.value = ''
-    await fetchChangeLogs()
+    await fetchDetail()
   } catch (error: any) {
+    const cancellationError = getCancellationReasonBackendError(error)
+    if (cancellationError) {
+      cancellationReasonError.value = cancellationError
+    }
     actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal memperbarui status booking.')
   } finally {
     isUpdatingStatus.value = false
@@ -317,6 +493,13 @@ async function handleUpdateStatus() {
 
 async function handleAssignTherapist() {
   if (!booking.value || !therapistIdToAssign.value) return
+
+  if (selectedAssignCandidate.value && !selectedAssignCandidate.value.is_available) {
+    const confirmAssign = window.confirm(
+      `${getTherapistAvailabilityLabel(selectedAssignCandidate.value)}. Lanjutkan assign therapist ini?`,
+    )
+    if (!confirmAssign) return
+  }
 
   resetActionMessages()
   isAssigningTherapist.value = true
@@ -331,7 +514,10 @@ async function handleAssignTherapist() {
     actionSuccessMessage.value = data.message || 'Therapist berhasil di-assign.'
     isAssignModalOpen.value = false
   } catch (error: any) {
-    actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal assign therapist ke booking.')
+    actionErrorMessage.value = extractApiErrorMessage(
+      error,
+      'Gagal assign therapist ke booking. Pastikan therapist memiliki profile timetable dan tersedia pada jam booking.',
+    )
   } finally {
     isAssigningTherapist.value = false
   }
@@ -354,6 +540,14 @@ onMounted(async () => {
     </div>
 
     <template v-else-if="booking">
+      <div
+        v-if="geocodeToast"
+        class="fixed right-4 top-4 z-50 w-[min(92vw,380px)] rounded-xl border px-4 py-3 text-sm shadow-lg"
+        :class="geocodeToast.type === 'success' ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'"
+      >
+        {{ geocodeToast.message }}
+      </div>
+
       <!-- ── Header ──────────────────────────────────────────────── -->
       <div class="mb-6 flex items-start justify-between gap-4">
         <div class="flex items-start gap-3">
@@ -416,14 +610,46 @@ onMounted(async () => {
               </Button>
             </div>
 
+            <div v-if="isCancelledTarget" class="space-y-1.5">
+              <label class="text-xs font-semibold text-grey-700" for="cancellation_reason">
+                Alasan Pembatalan
+              </label>
+              <textarea
+                id="cancellation_reason"
+                v-model="cancellationReasonDraft"
+                rows="3"
+                placeholder="Masukkan alasan pembatalan"
+                class="w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                :class="cancellationReasonError ? 'border-red-300' : 'border-grey-300'"
+              />
+              <p v-if="cancellationReasonError" class="text-xs text-red-600">
+                {{ cancellationReasonError }}
+              </p>
+            </div>
+
             <div v-if="canShowAssignTherapistAction">
               <Button type="button" variant="outline" @click="openAssignTherapistModal">
                 {{ assignActionLabel }}
               </Button>
             </div>
 
+            <div v-if="canShowManualGeocodeAction">
+              <Button
+                type="button"
+                variant="outline"
+                :disabled="isManualGeocoding"
+                class="inline-flex items-center gap-2"
+                @click="handleManualGeocode"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                </svg>
+                {{ isManualGeocoding ? 'Geocoding...' : 'Geocode Manual' }}
+              </Button>
+            </div>
+
             <p
-              v-if="!statusOptions.length && !canShowAssignTherapistAction"
+              v-if="!statusOptions.length && !canShowAssignTherapistAction && !canShowManualGeocodeAction"
               class="text-sm text-grey-500"
             >
               Booking harus dikonfirmasi sebelum menugaskan terapis.
@@ -509,8 +735,13 @@ onMounted(async () => {
                 <p class="text-sm font-semibold text-grey-900">{{ booking.voucher_code || '-' }}</p>
               </div>
               <div>
-                <p class="text-[11px] uppercase tracking-wide text-grey-400">Total</p>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Harga Layanan</p>
+                <p class="text-sm font-semibold text-grey-900">{{ formatCurrency(booking.harga ?? null) }}</p>
+              </div>
+              <div>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Total Pembayaran</p>
                 <p class="text-lg font-bold text-grey-900">{{ formatCurrency(booking.total_pembayaran ?? booking.harga ?? null) }}</p>
+                <p class="text-[11px] text-grey-500">Termasuk ongkir/penyesuaian bila ada.</p>
               </div>
             </div>
 
@@ -518,6 +749,10 @@ onMounted(async () => {
               <div>
                 <p class="text-[11px] uppercase tracking-wide text-grey-400">Tahu Dari</p>
                 <p class="text-sm text-grey-900">{{ booking.tahu_dari || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Alasan Pembatalan</p>
+                <p class="text-sm text-grey-900">{{ booking.status === 'CANCELLED' ? (booking.cancellation_reason || '-') : '-' }}</p>
               </div>
               <div>
                 <p class="text-[11px] uppercase tracking-wide text-grey-400">Latitude</p>
@@ -735,19 +970,28 @@ onMounted(async () => {
 
             <div v-else class="max-h-80 space-y-2 overflow-y-auto pr-1">
               <label
-                v-for="therapist in nearbyTherapists"
+                v-for="therapist in assignCandidates"
                 :key="therapist.id"
-                class="flex cursor-pointer items-start justify-between rounded-lg border border-grey-200 p-3 transition hover:border-primary-300"
+                class="flex cursor-pointer items-start justify-between rounded-lg border p-3 transition"
+                :class="getTherapistCardClass(therapist)"
               >
                 <div class="space-y-1">
-                  <div class="text-sm font-semibold text-grey-900">{{ therapist.name }}</div>
+                  <div class="flex items-center gap-2">
+                    <div class="text-sm font-semibold text-grey-900">{{ therapist.name }}</div>
+                    <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium" :class="getTherapistBadgeClass(therapist)">
+                      {{ getTherapistAvailabilityLabel(therapist) }}
+                    </span>
+                  </div>
                   <div class="text-xs text-grey-600">@{{ therapist.username }}</div>
                   <div class="text-xs text-grey-500">
                     {{ therapist.kelurahan || '-' }}, {{ therapist.kecamatan || '-' }}, {{ therapist.kota || '-' }}
                   </div>
+                  <div v-if="therapist.availability_reason" class="text-[11px] text-grey-500">
+                    {{ therapist.availability_reason }}
+                  </div>
                 </div>
                 <div class="flex items-center gap-3">
-                  <div class="text-xs font-medium text-primary-700">{{ therapist.distance_km.toFixed(2) }} km</div>
+                  <div class="text-xs font-medium text-primary-700">{{ formatTherapistDistance(therapist.distance_km) }}</div>
                   <input
                     v-model="therapistIdToAssign"
                     type="radio"
@@ -763,6 +1007,54 @@ onMounted(async () => {
             <Button type="button" variant="outline" @click="isAssignModalOpen = false">Batal</Button>
             <Button type="button" :disabled="!therapistIdToAssign || isAssigningTherapist" @click="handleAssignTherapist">
               {{ isAssigningTherapist ? 'Menyimpan...' : assignActionLabel }}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog :open="isPaidDialogOpen" @update:open="isPaidDialogOpen = $event">
+        <DialogContent class="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Konfirmasi Pembayaran</DialogTitle>
+            <DialogDescription>
+              Harga layanan dan total pembayaran itu berbeda. Total pembayaran termasuk ongkir/penyesuaian.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div class="space-y-4 px-1">
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold text-grey-700">Harga Layanan (tanpa ongkir)</label>
+              <Input
+                v-model="paidUpdateForm.harga"
+                type="number"
+                min="1"
+                step="1"
+                class="h-11"
+                placeholder="Contoh: 250000"
+              />
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold text-grey-700">Total Pembayaran (termasuk ongkir)</label>
+              <Input
+                v-model="paidUpdateForm.total_pembayaran"
+                type="number"
+                min="1"
+                step="1"
+                class="h-11"
+                placeholder="Contoh: 250000"
+              />
+            </div>
+
+            <p class="text-xs text-grey-500">
+              Nilai default mengikuti harga booking saat ini, lalu bisa diedit jika ada ongkir atau penyesuaian lain.
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" @click="isPaidDialogOpen = false">Batal</Button>
+            <Button type="button" :disabled="isSubmittingPaidUpdate" @click="handleConfirmPaidStatus">
+              {{ isSubmittingPaidUpdate ? 'Menyimpan...' : 'Set Status PAID' }}
             </Button>
           </DialogFooter>
         </DialogContent>
