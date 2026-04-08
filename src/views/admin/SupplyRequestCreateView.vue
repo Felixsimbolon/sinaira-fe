@@ -98,7 +98,7 @@ async function submitForm() {
     successMessage.value = 'Permintaan alat berhasil dibuat.'
 
     setTimeout(() => {
-      router.push('/admin/supply-requests')
+      router.push('/admin/my-supply-requests')
     }, 900)
   } catch (error: any) {
     errorMessage.value = extractApiErrorMessage(error, 'Gagal mengirim supply request.')
@@ -119,7 +119,7 @@ onMounted(loadInventoryItems)
           Ajukan kebutuhan alat agar dapat diproses supervisor.
         </Typography>
       </div>
-      <Button variant="outline" @click="router.push('/admin/supply-requests')">Kembali</Button>
+      <Button variant="outline" @click="router.push('/admin/my-supply-requests')">Kembali</Button>
     </div>
 
     <div v-if="isLoadingItems" class="rounded-lg border bg-white px-4 py-8 text-center">

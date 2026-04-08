@@ -13,6 +13,9 @@ export interface SupplyRequest {
   quantity: number
   reason: string
   status: SupplyRequestStatus
+  created_by_username: string
+  created_by_name: string
+  created_at: string
   requested_at: string
 }
 

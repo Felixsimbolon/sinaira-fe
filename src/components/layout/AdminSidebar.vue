@@ -52,7 +52,8 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
       { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
       { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
-      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests' },
+      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', allowedRoles: ['SUPERVISOR'] },
+      { title: 'Request Alat Saya', icon: PackageSearch, to: '/admin/my-supply-requests', therapistOnly: true },
     ],
   },
   {
@@ -109,7 +110,8 @@ const filteredSidebarMenu = computed(() => {
     const allowedPaths = new Set([
       '/admin/my-sessions',
       '/admin/inventory',
-      '/admin/supply-requests',
+      '/admin/my-supply-requests',
+      '/admin/supply-requests/create',
     ])
 
     return sidebarMenu

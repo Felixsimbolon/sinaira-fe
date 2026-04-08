@@ -117,6 +117,12 @@ const router = createRouter({
         {
           path: 'supply-requests',
           name: 'admin-supply-requests',
+          component: () => import('../views/admin/SupplyRequestReviewListView.vue'),
+          meta: { allowedRoles: ['SUPERVISOR'] },
+        },
+        {
+          path: 'my-supply-requests',
+          name: 'admin-my-supply-requests',
           component: () => import('../views/admin/SupplyRequestListView.vue'),
           meta: { allowedRoles: ['THERAPIST'] },
         },
