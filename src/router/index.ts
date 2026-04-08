@@ -30,6 +30,11 @@ const router = createRouter({
       name: 'review-create',
       component: () => import('../views/review/ReviewCreateView.vue'),
     },
+    {
+      path: '/membership',
+      name: 'membership-check',
+      component: () => import('@/views/membership/MembershipCheckView.vue'),
+    },
 
     // ── Admin: login (public) ──────────────────────────────────────
     {
