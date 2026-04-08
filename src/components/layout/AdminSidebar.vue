@@ -39,6 +39,7 @@ interface SidebarItem {
   to: string
   disabled?: boolean
   therapistOnly?: boolean
+  allowedRoles?: Array<'OWNER' | 'SUPERVISOR' | 'ADMIN' | 'THERAPIST'>
 }
 
 const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
@@ -51,14 +52,14 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
       { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
       { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
-      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', disabled: true },
+      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests' },
     ],
   },
   {
     label: 'PEMASARAN',
     items: [
       { title: 'Membership', icon: Award, to: '/admin/membership', disabled: true },
-      { title: 'Promo & Event', icon: Megaphone, to: '/admin/promo', disabled: true },
+      { title: 'Event & Promo', icon: Megaphone, to: '/admin/promos', allowedRoles: ['OWNER'] },
     ],
   },
   {
@@ -122,7 +123,10 @@ const filteredSidebarMenu = computed(() => {
   return sidebarMenu
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.therapistOnly && !disallowedPaths.has(item.to)),
+      items: group.items.filter((item) => {
+        if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) return false
+        return !item.therapistOnly && !disallowedPaths.has(item.to)
+      }),
     }))
     .filter((group) => group.items.length > 0)
 })

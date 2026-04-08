@@ -16,6 +16,11 @@ const router = createRouter({
       component: () => import('../views/AboutView.vue'),
     },
     {
+      path: '/forbidden',
+      name: 'forbidden',
+      component: () => import('../views/ForbiddenView.vue'),
+    },
+    {
       path: '/booking',
       name: 'booking-create',
       component: () => import('../views/booking/BookingCreateView.vue'),
@@ -24,6 +29,16 @@ const router = createRouter({
       path: '/review/create',
       name: 'review-create',
       component: () => import('../views/review/ReviewCreateView.vue'),
+    },
+    {
+      path: '/promos',
+      name: 'public-promos',
+      component: () => import('../views/promo/PromoListView.vue'),
+    },
+    {
+      path: '/promos/:id',
+      name: 'public-promo-detail',
+      component: () => import('../views/promo/PromoDetailView.vue'),
     },
 
     // ── Admin: login (public) ──────────────────────────────────────
@@ -100,14 +115,28 @@ const router = createRouter({
           meta: { allowedRoles: ['THERAPIST'] },
         },
         {
+          path: 'supply-requests',
+          name: 'admin-supply-requests',
+          component: () => import('../views/admin/SupplyRequestListView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
+        },
+        {
+          path: 'supply-requests/create',
+          name: 'admin-supply-requests-create',
+          component: () => import('../views/admin/SupplyRequestCreateView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
+        },
+        {
           path: 'bookings',
           name: 'admin-bookings',
           component: () => import('../views/admin/BookingListView.vue'),
+          meta: { therapistForbidden: true },
         },
         {
           path: 'bookings/:bookingId',
           name: 'admin-bookings-detail',
           component: () => import('../views/admin/BookingDetailView.vue'),
+          meta: { therapistForbidden: true },
         },
         {
           path: 'reviews',
@@ -138,6 +167,30 @@ const router = createRouter({
           component: () => import('../views/admin/LayananEditView.vue'),
           meta: { disallowTherapist: true },
         },
+        {
+          path: 'promos',
+          name: 'admin-promos',
+          component: () => import('../views/admin/PromoListView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/create',
+          name: 'admin-promos-create',
+          component: () => import('../views/admin/PromoCreateView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/:id',
+          name: 'admin-promos-detail',
+          component: () => import('../views/admin/PromoDetailView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/:id/edit',
+          name: 'admin-promos-edit',
+          component: () => import('../views/admin/PromoEditView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
       ],
     },
 
@@ -162,8 +215,11 @@ router.beforeEach((to) => {
 
   // Additional guard: therapist role cannot access certain admin pages
   const authStore = useAuthStore()
+  if (to.meta.therapistForbidden && authStore.currentRole === 'THERAPIST') {
+    return { name: 'forbidden' }
+  }
+
   if (to.meta.disallowTherapist && authStore.currentRole === 'THERAPIST') {
-    // Therapist diarahkan ke halaman Sesi Saya sebagai home mereka.
     return { name: 'admin-my-sessions' }
   }
 
@@ -171,7 +227,7 @@ router.beforeEach((to) => {
     const role = authStore.currentRole
     const allowedRoles = to.meta.allowedRoles as string[]
     if (!role || !allowedRoles.includes(role)) {
-      return { name: 'admin-dashboard' }
+      return { name: 'forbidden' }
     }
   }
 })
