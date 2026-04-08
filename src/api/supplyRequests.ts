@@ -16,6 +16,13 @@ const mockInventoryItems: InventoryItemOption[] = [
   { id: 4, name: 'Masker Wajah', is_active: false },
 ]
 
+const mockInventoryStock: Record<number, number> = {
+  1: 10,
+  2: 4,
+  3: 2,
+  4: 0,
+}
+
 function readMockSupplyRequests(): SupplyRequest[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -181,6 +188,23 @@ export async function getSupplyRequestsForSupervisor(): Promise<{ data: SupplyRe
   return apiClient.get<SupplyRequest[]>('/api/supply-requests/')
 }
 
+export async function getSupplyRequestById(id: number): Promise<{ data: SupplyRequest }> {
+  if (USE_MOCK) {
+    seedMockSupplyRequestsIfEmpty()
+    const row = readMockSupplyRequests().find((item) => item.id === id)
+
+    if (!row) {
+      throw new Error('Supply request tidak ditemukan.')
+    }
+
+    return {
+      data: row,
+    }
+  }
+
+  return apiClient.get<SupplyRequest>(`/api/supply-requests/${id}/`)
+}
+
 export async function updateSupplyRequestStatus(
   id: number,
   status: SupplyRequestStatus,
@@ -196,6 +220,20 @@ export async function updateSupplyRequestStatus(
     const current = rows[idx]
     if (!current) {
       throw new Error('Supply request tidak ditemukan.')
+    }
+
+    if (current.status !== 'PENDING') {
+      throw new Error('Status request ini sudah diproses.')
+    }
+
+    if (status === 'APPROVED') {
+      const currentStock = mockInventoryStock[current.item_id] ?? 0
+      if (current.quantity > currentStock) {
+        throw new Error(
+          `Stok tidak cukup untuk menyetujui request ini. Stok tersedia: ${currentStock}.`,
+        )
+      }
+      mockInventoryStock[current.item_id] = currentStock - current.quantity
     }
 
     const updated: SupplyRequest = {

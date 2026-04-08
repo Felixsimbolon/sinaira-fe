@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,14 +13,14 @@ import {
   TableRow,
   TableEmpty,
 } from '@/components/ui/table'
-import { getSupplyRequestsForSupervisor, updateSupplyRequestStatus } from '@/api/supplyRequests'
+import { getSupplyRequestsForSupervisor } from '@/api/supplyRequests'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import type { SupplyRequest } from '@/types/supplyRequest'
 
+const router = useRouter()
 const isLoading = ref(false)
 const errorMessage = ref('')
 const requests = ref<SupplyRequest[]>([])
-const actingId = ref<number | null>(null)
 
 function formatDate(dateString: string) {
   const date = new Date(dateString)
@@ -60,18 +61,8 @@ async function fetchRequests() {
   }
 }
 
-async function changeStatus(id: number, status: 'APPROVED' | 'REJECTED') {
-  actingId.value = id
-  errorMessage.value = ''
-
-  try {
-    const { data } = await updateSupplyRequestStatus(id, status)
-    requests.value = requests.value.map((row) => (row.id === id ? data : row))
-  } catch (error: any) {
-    errorMessage.value = extractApiErrorMessage(error, 'Gagal mengubah status supply request.')
-  } finally {
-    actingId.value = null
-  }
+function goToDetail(id: number) {
+  router.push(`/admin/supply-requests/${id}`)
 }
 
 onMounted(fetchRequests)
@@ -104,7 +95,7 @@ onMounted(fetchRequests)
             <TableHead>Status</TableHead>
             <TableHead>Created By</TableHead>
             <TableHead>Created At</TableHead>
-            <TableHead class="w-[180px]">Aksi</TableHead>
+            <TableHead class="w-[120px]">Aksi</TableHead>
           </TableRow>
         </TableHeader>
 
@@ -122,23 +113,7 @@ onMounted(fetchRequests)
               <TableCell>{{ request.created_by_name }}</TableCell>
               <TableCell>{{ formatDate(request.created_at) }}</TableCell>
               <TableCell>
-                <div class="flex gap-2">
-                  <Button
-                    size="sm"
-                    :disabled="request.status !== 'PENDING' || actingId === request.id"
-                    @click="changeStatus(request.id, 'APPROVED')"
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    :disabled="request.status !== 'PENDING' || actingId === request.id"
-                    @click="changeStatus(request.id, 'REJECTED')"
-                  >
-                    Reject
-                  </Button>
-                </div>
+                <Button size="sm" variant="outline" @click="goToDetail(request.id)">Detail</Button>
               </TableCell>
             </TableRow>
           </template>
