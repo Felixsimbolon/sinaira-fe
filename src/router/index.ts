@@ -30,6 +30,16 @@ const router = createRouter({
       name: 'review-create',
       component: () => import('../views/review/ReviewCreateView.vue'),
     },
+    {
+      path: '/promos',
+      name: 'public-promos',
+      component: () => import('../views/promo/PromoListView.vue'),
+    },
+    {
+      path: '/promos/:id',
+      name: 'public-promo-detail',
+      component: () => import('../views/promo/PromoDetailView.vue'),
+    },
 
     // ── Admin: login (public) ──────────────────────────────────────
     {
@@ -144,6 +154,30 @@ const router = createRouter({
           name: 'admin-layanan-edit',
           component: () => import('../views/admin/LayananEditView.vue'),
           meta: { disallowTherapist: true },
+        },
+        {
+          path: 'promos',
+          name: 'admin-promos',
+          component: () => import('../views/admin/PromoListView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/create',
+          name: 'admin-promos-create',
+          component: () => import('../views/admin/PromoCreateView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/:id',
+          name: 'admin-promos-detail',
+          component: () => import('../views/admin/PromoDetailView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/:id/edit',
+          name: 'admin-promos-edit',
+          component: () => import('../views/admin/PromoEditView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
         },
       ],
     },
