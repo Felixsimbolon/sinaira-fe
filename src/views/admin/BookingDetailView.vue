@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
@@ -54,6 +54,8 @@ const actionSuccessMessage = ref('')
 
 const statusToUpdate = ref<BookingStatus | ''>('')
 const isUpdatingStatus = ref(false)
+const cancellationReasonDraft = ref('')
+const cancellationReasonError = ref('')
 const isPaidDialogOpen = ref(false)
 const paidUpdateForm = reactive({
   harga: '',
@@ -123,6 +125,11 @@ const assignCandidates = computed(() => prepareAssignCandidates(nearbyTherapists
 const selectedAssignCandidate = computed(
   () => assignCandidates.value.find((item) => String(item.id) === therapistIdToAssign.value) || null,
 )
+const isCancelledTarget = computed(() => statusToUpdate.value === 'CANCELLED')
+
+watch(statusToUpdate, () => {
+  cancellationReasonError.value = ''
+})
 
 function formatStatusLabel(status: BookingStatus) {
   const labels: Record<BookingStatus, string> = {
@@ -166,6 +173,17 @@ function getInitials(name: string) {
 function resetActionMessages() {
   actionErrorMessage.value = ''
   actionSuccessMessage.value = ''
+}
+
+function getCancellationReasonBackendError(error: any): string {
+  const backendFieldError = error?.response?.data?.cancellation_reason
+  if (Array.isArray(backendFieldError) && backendFieldError.length > 0) {
+    return String(backendFieldError[0])
+  }
+  if (typeof backendFieldError === 'string' && backendFieldError.trim()) {
+    return backendFieldError
+  }
+  return ''
 }
 
 function showGeocodeToast(type: 'success' | 'error', message: string) {
@@ -411,7 +429,12 @@ async function openAssignTherapistModal() {
 async function handleUpdateStatus() {
   if (!booking.value || !statusToUpdate.value) return
 
+  const targetStatus = statusToUpdate.value
+  const confirmed = window.confirm(`Ubah status booking menjadi "${formatStatusLabel(targetStatus)}"?`)
+  if (!confirmed) return
+
   resetActionMessages()
+  cancellationReasonError.value = ''
   isUpdatingStatus.value = true
 
   try {
@@ -438,14 +461,30 @@ async function handleUpdateStatus() {
       booking.value.status = data.data.status
       actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
     } else {
-      const { data } = await updateAdminBookingStatus(bookingId, targetStatus)
+      const trimmedCancellationReason = cancellationReasonDraft.value.trim()
+      if (targetStatus === 'CANCELLED' && !trimmedCancellationReason) {
+        cancellationReasonError.value = 'Alasan pembatalan wajib diisi saat status CANCELLED.'
+        return
+      }
+
+      const statusPayload =
+        targetStatus === 'CANCELLED'
+          ? { status: targetStatus, cancellation_reason: trimmedCancellationReason }
+          : { status: targetStatus }
+
+      const { data } = await updateAdminBookingStatus(bookingId, statusPayload)
       booking.value.status = data.data.status
+      booking.value.cancellation_reason = targetStatus === 'CANCELLED' ? trimmedCancellationReason : booking.value.cancellation_reason
       actionSuccessMessage.value = data.message || 'Status booking berhasil diperbarui.'
     }
 
     statusToUpdate.value = ''
-    await fetchChangeLogs()
+    await fetchDetail()
   } catch (error: any) {
+    const cancellationError = getCancellationReasonBackendError(error)
+    if (cancellationError) {
+      cancellationReasonError.value = cancellationError
+    }
     actionErrorMessage.value = extractApiErrorMessage(error, 'Gagal memperbarui status booking.')
   } finally {
     isUpdatingStatus.value = false
@@ -571,6 +610,23 @@ onMounted(async () => {
               </Button>
             </div>
 
+            <div v-if="isCancelledTarget" class="space-y-1.5">
+              <label class="text-xs font-semibold text-grey-700" for="cancellation_reason">
+                Alasan Pembatalan
+              </label>
+              <textarea
+                id="cancellation_reason"
+                v-model="cancellationReasonDraft"
+                rows="3"
+                placeholder="Masukkan alasan pembatalan"
+                class="w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                :class="cancellationReasonError ? 'border-red-300' : 'border-grey-300'"
+              />
+              <p v-if="cancellationReasonError" class="text-xs text-red-600">
+                {{ cancellationReasonError }}
+              </p>
+            </div>
+
             <div v-if="canShowAssignTherapistAction">
               <Button type="button" variant="outline" @click="openAssignTherapistModal">
                 {{ assignActionLabel }}
@@ -693,6 +749,10 @@ onMounted(async () => {
               <div>
                 <p class="text-[11px] uppercase tracking-wide text-grey-400">Tahu Dari</p>
                 <p class="text-sm text-grey-900">{{ booking.tahu_dari || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Alasan Pembatalan</p>
+                <p class="text-sm text-grey-900">{{ booking.status === 'CANCELLED' ? (booking.cancellation_reason || '-') : '-' }}</p>
               </div>
               <div>
                 <p class="text-[11px] uppercase tracking-wide text-grey-400">Latitude</p>

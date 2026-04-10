@@ -38,6 +38,11 @@ __screenshots__/
 # Vite
 *.timestamp-*-*.mjs
 
+# Env files
+.env
+.env.*
+!.env.example
+
 #gitignore from google
 .DS_Store
 node_modules

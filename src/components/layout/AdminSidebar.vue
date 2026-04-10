@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import {
   Sidebar,
@@ -31,7 +31,6 @@ import {
 } from 'lucide-vue-next'
 
 const route = useRoute()
-const router = useRouter()
 const authStore = useAuthStore()
 
 interface SidebarItem {
@@ -40,6 +39,7 @@ interface SidebarItem {
   to: string
   disabled?: boolean
   therapistOnly?: boolean
+  allowedRoles?: Array<'OWNER' | 'SUPERVISOR' | 'ADMIN' | 'THERAPIST'>
 }
 
 const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
@@ -59,7 +59,7 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
     label: 'PEMASARAN',
     items: [
       { title: 'Membership', icon: Award, to: '/admin/membership', disabled: true },
-      { title: 'Promo & Event', icon: Megaphone, to: '/admin/promo', disabled: true },
+      { title: 'Event & Promo', icon: Megaphone, to: '/admin/promos', allowedRoles: ['OWNER'] },
     ],
   },
   {
@@ -123,7 +123,10 @@ const filteredSidebarMenu = computed(() => {
   return sidebarMenu
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.therapistOnly && !disallowedPaths.has(item.to)),
+      items: group.items.filter((item) => {
+        if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) return false
+        return !item.therapistOnly && !disallowedPaths.has(item.to)
+      }),
     }))
     .filter((group) => group.items.length > 0)
 })
@@ -132,9 +135,8 @@ function isActive(to: string): boolean {
   return route.path === to
 }
 
-function handleLogout() {
-  authStore.clearAuth()
-  router.push('/admin/login')
+async function handleLogout() {
+  await authStore.logout()
 }
 </script>
 
