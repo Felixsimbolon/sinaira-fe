@@ -118,6 +118,30 @@ const router = createRouter({
           meta: { allowedRoles: ['THERAPIST'] },
         },
         {
+          path: 'supply-requests',
+          name: 'admin-supply-requests',
+          component: () => import('../views/admin/SupplyRequestReviewListView.vue'),
+          meta: { allowedRoles: ['SUPERVISOR'] },
+        },
+        {
+          path: 'supply-requests/:id',
+          name: 'admin-supply-requests-detail',
+          component: () => import('../views/admin/SupplyRequestReviewDetailView.vue'),
+          meta: { allowedRoles: ['SUPERVISOR'] },
+        },
+        {
+          path: 'my-supply-requests',
+          name: 'admin-my-supply-requests',
+          component: () => import('../views/admin/SupplyRequestListView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
+        },
+        {
+          path: 'supply-requests/create',
+          name: 'admin-supply-requests-create',
+          component: () => import('../views/admin/SupplyRequestCreateView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
+        },
+        {
           path: 'bookings',
           name: 'admin-bookings',
           component: () => import('../views/admin/BookingListView.vue'),
