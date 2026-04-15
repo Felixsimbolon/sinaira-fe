@@ -18,19 +18,19 @@ const successMessage = ref('')
 const inventoryItems = ref<InventoryItemOption[]>([])
 
 const form = reactive({
-  item_id: '',
+  itemId: '',
   quantity: '1',
   reason: '',
 })
 
 const fieldErrors = reactive({
-  item_id: '',
+  itemId: '',
   quantity: '',
   reason: '',
 })
 
 function resetFieldErrors() {
-  fieldErrors.item_id = ''
+  fieldErrors.itemId = ''
   fieldErrors.quantity = ''
   fieldErrors.reason = ''
 }
@@ -39,8 +39,8 @@ function validateForm(): boolean {
   resetFieldErrors()
   let isValid = true
 
-  if (!form.item_id) {
-    fieldErrors.item_id = 'Item inventori wajib dipilih.'
+  if (!form.itemId) {
+    fieldErrors.itemId = 'Item inventori wajib dipilih.'
     isValid = false
   }
 
@@ -90,7 +90,7 @@ async function submitForm() {
 
   try {
     await createSupplyRequest({
-      item_id: Number(form.item_id),
+      itemId: Number(form.itemId),
       quantity: Number(form.quantity),
       reason: form.reason.trim(),
     })
@@ -130,7 +130,7 @@ onMounted(loadInventoryItems)
       <div class="space-y-2">
         <Typography variant="label">Item Inventori <span class="text-red-500">*</span></Typography>
         <select
-          v-model="form.item_id"
+          v-model="form.itemId"
           class="h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none"
         >
           <option value="">Pilih item inventori aktif</option>
@@ -138,7 +138,7 @@ onMounted(loadInventoryItems)
             {{ item.name }}
           </option>
         </select>
-        <Typography v-if="fieldErrors.item_id" variant="c1" color="text-red-500">{{ fieldErrors.item_id }}</Typography>
+        <Typography v-if="fieldErrors.itemId" variant="c1" color="text-red-500">{{ fieldErrors.itemId }}</Typography>
       </div>
 
       <div class="space-y-2">

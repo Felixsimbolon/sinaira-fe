@@ -102,7 +102,7 @@ onMounted(fetchRequests)
         <TableBody>
           <template v-if="requests.length">
             <TableRow v-for="request in requests" :key="request.id">
-              <TableCell>{{ request.item_name }}</TableCell>
+              <TableCell>{{ request.itemName }}</TableCell>
               <TableCell>{{ request.quantity }}</TableCell>
               <TableCell class="max-w-[300px] truncate" :title="request.reason">{{ request.reason }}</TableCell>
               <TableCell>
@@ -110,8 +110,8 @@ onMounted(fetchRequests)
                   {{ statusLabel(request.status) }}
                 </Badge>
               </TableCell>
-              <TableCell>{{ request.created_by_name }}</TableCell>
-              <TableCell>{{ formatDate(request.created_at) }}</TableCell>
+              <TableCell>{{ request.createdBy }}</TableCell>
+              <TableCell>{{ formatDate(request.createdAt) }}</TableCell>
               <TableCell>
                 <Button size="sm" variant="outline" @click="goToDetail(request.id)">Detail</Button>
               </TableCell>

@@ -117,7 +117,7 @@ onMounted(fetchDetail)
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <Typography variant="label" color="text-grey-500">Item</Typography>
-          <Typography variant="b2">{{ request.item_name }}</Typography>
+          <Typography variant="b2">{{ request.itemName }}</Typography>
         </div>
 
         <div>
@@ -141,12 +141,12 @@ onMounted(fetchDetail)
 
         <div>
           <Typography variant="label" color="text-grey-500">Created By</Typography>
-          <Typography variant="b2">{{ request.created_by_name }}</Typography>
+          <Typography variant="b2">{{ request.createdBy }}</Typography>
         </div>
 
         <div>
           <Typography variant="label" color="text-grey-500">Created At</Typography>
-          <Typography variant="b2">{{ formatDate(request.created_at) }}</Typography>
+          <Typography variant="b2">{{ formatDate(request.createdAt) }}</Typography>
         </div>
       </div>
 

@@ -91,8 +91,8 @@ onMounted(fetchMyRequests)
         <TableBody>
           <template v-if="requests.length">
             <TableRow v-for="request in requests" :key="request.id">
-              <TableCell>{{ formatDate(request.requested_at) }}</TableCell>
-              <TableCell>{{ request.item_name }}</TableCell>
+              <TableCell>{{ formatDate(request.createdAt) }}</TableCell>
+              <TableCell>{{ request.itemName }}</TableCell>
               <TableCell>{{ request.quantity }}</TableCell>
               <TableCell>{{ request.reason }}</TableCell>
               <TableCell>
