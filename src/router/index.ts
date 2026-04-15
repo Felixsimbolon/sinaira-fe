@@ -41,6 +41,9 @@ const router = createRouter({
       component: () => import('../views/promo/PromoDetailView.vue'),
     },
 
+    // Alias ke inventori admin (OWNER)
+    { path: '/inventory', redirect: '/admin/inventory' },
+
     // ── Admin: login (public) ──────────────────────────────────────
     {
       path: '/admin/login',
@@ -154,6 +157,18 @@ const router = createRouter({
           name: 'admin-layanan-edit',
           component: () => import('../views/admin/LayananEditView.vue'),
           meta: { disallowTherapist: true },
+        },
+        {
+          path: 'inventory',
+          name: 'admin-inventory',
+          component: () => import('../views/admin/InventoryListView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'inventory/create',
+          name: 'admin-inventory-create',
+          component: () => import('../views/admin/InventoryCreateView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
         },
         {
           path: 'promos',

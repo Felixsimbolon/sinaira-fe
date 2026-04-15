@@ -51,7 +51,7 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
       { title: 'Terapis', icon: UserCog, to: '/admin/therapists' },
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
       { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
-      { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
+      { title: 'Inventori', icon: Package, to: '/admin/inventory', allowedRoles: ['OWNER'] },
       { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', disabled: true },
     ],
   },
@@ -108,7 +108,6 @@ const filteredSidebarMenu = computed(() => {
   if (isTherapist) {
     const allowedPaths = new Set([
       '/admin/my-sessions',
-      '/admin/inventory',
       '/admin/supply-requests',
     ])
 
