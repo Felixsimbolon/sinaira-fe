@@ -6,6 +6,8 @@ import type { Therapist } from '@/types/therapist'
 import type { TherapistBookingListItem } from '@/types/booking'
 import { geocodeTherapistById, getTherapistById } from '@/api/therapists'
 import { getAdminTherapistBookings } from '@/api/booking'
+import { getSupplyAssignments } from '@/api/supplyAssignment'
+import type { TherapistSupplyAssignment } from '@/types/supplyAssignment'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import TimetableTerapis from '@/components/therapists/TimetableTerapis.vue'
@@ -16,12 +18,17 @@ const router = useRouter()
 
 const therapist = ref<Therapist | null>(null)
 const assignedBookings = ref<TherapistBookingListItem[]>([])
+type TherapistSupplyUsageAssignment = TherapistSupplyAssignment & { itemName?: string }
+const supplyAssignments = ref<TherapistSupplyUsageAssignment[]>([])
 const isLoading = ref(true)
+const isSupplyLoading = ref(false)
 const isGeocoding = ref(false)
 const errorMessage = ref('')
+const supplyLoadError = ref('')
 const actionSuccessMessage = ref('')
 const actionErrorMessage = ref('')
 const hasAssignedBookings = computed(() => assignedBookings.value.length > 0)
+const hasSupplyAssignments = computed(() => supplyAssignments.value.length > 0)
 
 const id = Number(route.params.id)
 
@@ -45,11 +52,56 @@ async function fetchAssignedBookings() {
   }
 }
 
+async function fetchSupplyAssignments() {
+  if (!therapist.value) return
+
+  isSupplyLoading.value = true
+  supplyLoadError.value = ''
+  try {
+    const { data } = await getSupplyAssignments({ therapist_id: therapist.value.id })
+    supplyAssignments.value = (data as TherapistSupplyUsageAssignment[])
+      .filter((assignment) => assignment.status !== 'DELETED' && assignment.status !== 'CANCELLED')
+      .sort((a, b) => new Date(b.assignedAt).getTime() - new Date(a.assignedAt).getTime())
+  } catch {
+    supplyAssignments.value = []
+    supplyLoadError.value = 'Gagal memuat tracker bahan terapis.'
+  } finally {
+    isSupplyLoading.value = false
+  }
+}
+
+function getItemName(assignment: TherapistSupplyUsageAssignment): string {
+  const name = assignment.itemName?.trim()
+  return name && name.length ? name : `Item #${assignment.itemId}`
+}
+
+function getUsedUsage(assignment: TherapistSupplyUsageAssignment): number {
+  return Math.max(0, assignment.totalUsage - assignment.remainingUsage)
+}
+
+function getRemainingUsage(assignment: TherapistSupplyUsageAssignment): number {
+  return Math.max(0, assignment.remainingUsage)
+}
+
+function getRemainingUsagePercent(assignment: TherapistSupplyUsageAssignment): number {
+  if (assignment.totalUsage <= 0) return 0
+  const percent = (getRemainingUsage(assignment) / assignment.totalUsage) * 100
+  return Math.max(0, Math.min(100, percent))
+}
+
+function remainingBarClass(assignment: TherapistSupplyUsageAssignment): string {
+  const percent = getRemainingUsagePercent(assignment)
+  if (percent <= 0) return 'bg-red-500'
+  if (percent <= 20) return 'bg-amber-500'
+  return 'bg-emerald-500'
+}
+
 onMounted(async () => {
   try {
     await fetchTherapist()
     if (therapist.value) {
       await fetchAssignedBookings()
+      await fetchSupplyAssignments()
     }
   } finally {
     isLoading.value = false
@@ -187,6 +239,56 @@ function goEdit() {
             <div v-if="therapist.bio" class="border-t border-grey-100 pt-4">
               <p class="text-[11px] uppercase tracking-wide text-grey-400">Bio</p>
               <p class="mt-1 text-sm text-grey-800 whitespace-pre-wrap">{{ therapist.bio }}</p>
+            </div>
+          </div>
+
+          <!-- ── Tracker Usage Bahan ─────────────────────── -->
+          <div class="rounded-xl border bg-white p-5 space-y-4">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-grey-500">Tracker Usage Bahan</h2>
+
+            <p v-if="isSupplyLoading" class="text-sm text-grey-400">
+              Memuat data bahan yang dibawa terapis...
+            </p>
+            <p v-else-if="supplyLoadError" class="text-sm text-red-500">
+              {{ supplyLoadError }}
+            </p>
+            <p v-else-if="!hasSupplyAssignments" class="text-sm text-grey-400">
+              Belum ada bahan aktif yang ditugaskan untuk terapis ini.
+            </p>
+
+            <div v-else class="space-y-3">
+              <div
+                v-for="assignment in supplyAssignments"
+                :key="assignment.id"
+                class="rounded-lg border border-grey-200 bg-grey-50/60 px-4 py-3"
+              >
+                <div class="mb-2 flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold text-grey-900">{{ getItemName(assignment) }}</p>
+                    <p class="text-xs text-grey-500">
+                      Tanggal: {{ new Date(assignment.assignedAt).toLocaleDateString('id-ID') }} &bull; Kuantitas: {{ assignment.quantityAssigned }}
+                    </p>
+                  </div>
+                  <span
+                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    :class="assignment.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-grey-200 text-grey-700'"
+                  >
+                    {{ assignment.status }}
+                  </span>
+                </div>
+
+                <div class="mb-1 flex items-center justify-end text-xs text-grey-700">
+                  <span class="font-semibold text-grey-900">{{ getRemainingUsage(assignment) }}/{{ assignment.totalUsage }}</span>
+                </div>
+
+                <div class="h-2.5 w-full overflow-hidden rounded-full bg-grey-200">
+                  <div
+                    class="h-full rounded-full transition-all duration-300"
+                    :class="remainingBarClass(assignment)"
+                    :style="{ width: `${getRemainingUsagePercent(assignment)}%` }"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 

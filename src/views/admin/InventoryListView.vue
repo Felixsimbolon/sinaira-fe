@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { AxiosError } from 'axios'
 import {
   getInventoryList,
   updateInventoryItem,
   deleteInventoryItem,
 } from '@/api/inventory'
-import type { InventoryItem, InventoryPayload } from '@/types/inventory'
+import type { InventoryDuplicateError, InventoryItem, InventoryPayload } from '@/types/inventory'
 import {
   INVENTORY_KATEGORI_OPTIONS,
   INVENTORY_LOKASI_OPTIONS,
@@ -51,10 +52,42 @@ const deletingItem = ref<InventoryItem | null>(null)
 const deleteLoading = ref(false)
 
 const bannerSuccess = ref('')
+const bannerInfo = ref('')
+
+const route = useRoute()
+const router = useRouter()
 
 onMounted(async () => {
   await fetchList()
+  handleEditIdFromQuery()
 })
+
+function handleEditIdFromQuery() {
+  const rawId = route.query.editId
+  if (!rawId) return
+  const id = Number(Array.isArray(rawId) ? rawId[0] : rawId)
+  if (!Number.isFinite(id)) {
+    clearEditQuery()
+    return
+  }
+  const match = items.value.find((i) => i.id === id)
+  const duplicateNameRaw = route.query.duplicateName
+  const duplicateName = Array.isArray(duplicateNameRaw) ? duplicateNameRaw[0] : duplicateNameRaw
+  if (match) {
+    bannerInfo.value = duplicateName
+      ? `Item "${duplicateName}" sudah terdaftar. Silakan perbarui data di bawah ini.`
+      : 'Silakan perbarui data item berikut.'
+    openEdit(match)
+  } else {
+    errorMessage.value = 'Item yang ingin diedit tidak ditemukan.'
+  }
+  clearEditQuery()
+}
+
+function clearEditQuery() {
+  const { editId: _e, duplicateName: _n, ...rest } = route.query
+  router.replace({ path: route.path, query: rest })
+}
 
 async function fetchList() {
   isLoading.value = true
@@ -102,6 +135,7 @@ function openEdit(row: InventoryItem) {
 function closeEdit() {
   editOpen.value = false
   editingItem.value = null
+  bannerInfo.value = ''
 }
 
 async function onEditSubmit(payload: InventoryPayload) {
@@ -118,9 +152,19 @@ async function onEditSubmit(payload: InventoryPayload) {
     }, 3000)
     closeEdit()
   } catch (err) {
-    const axiosErr = err as AxiosError<Record<string, unknown>>
-    if (axiosErr.response?.data && typeof axiosErr.response.data === 'object') {
-      editServerErrors.value = normalizeServerErrors(axiosErr.response.data as Record<string, unknown>)
+    const axiosErr = err as AxiosError<InventoryDuplicateError & Record<string, unknown>>
+    const status = axiosErr.response?.status
+    const data = axiosErr.response?.data
+
+    if (status === 409 && data && typeof data === 'object' && 'existing_item' in data && data.existing_item) {
+      editServerErrors.value = {
+        nama_barang: [data.detail || 'Nama sudah dipakai item lain di lokasi ini.'],
+      }
+      return
+    }
+
+    if (data && typeof data === 'object') {
+      editServerErrors.value = normalizeServerErrors(data as Record<string, unknown>)
     }
   } finally {
     editLoading.value = false
@@ -190,6 +234,13 @@ function rowClass(row: InventoryItem) {
       class="rounded-lg border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900"
     >
       {{ bannerSuccess }}
+    </div>
+
+    <div
+      v-if="bannerInfo"
+      class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+    >
+      {{ bannerInfo }}
     </div>
 
     <div
@@ -304,6 +355,8 @@ function rowClass(row: InventoryItem) {
           :is-loading="editLoading"
           :server-errors="editServerErrors"
           :initial="editInitial()"
+          :existing-items="items"
+          :exclude-id="editingItem.id"
           @submit="onEditSubmit"
           @cancel="closeEdit"
         />

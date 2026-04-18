@@ -1,23 +1,26 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   INVENTORY_KATEGORI_OPTIONS,
   INVENTORY_LOKASI_OPTIONS,
 } from '@/constants/inventoryChoices'
-import type { InventoryPayload } from '@/types/inventory'
+import type { InventoryItem, InventoryPayload } from '@/types/inventory'
 
 const props = defineProps<{
   mode: 'create' | 'edit'
   isLoading: boolean
   serverErrors?: Record<string, string[]>
   initial?: Partial<InventoryPayload> | null
+  existingItems?: InventoryItem[]
+  excludeId?: number | null
 }>()
 
 const emit = defineEmits<{
   (e: 'submit', payload: InventoryPayload): void
   (e: 'cancel'): void
+  (e: 'open-existing', item: InventoryItem): void
 }>()
 
 const namaBarang = ref('')
@@ -45,6 +48,31 @@ watch(
 function fieldError(field: string): string {
   const errs = props.serverErrors?.[field]
   return errs?.[0] ?? ''
+}
+
+const duplicateMatch = computed<InventoryItem | null>(() => {
+  const list = props.existingItems
+  if (!list || list.length === 0) return null
+  const name = namaBarang.value.trim().toLowerCase()
+  const loc = lokasi.value
+  if (!name || !loc) return null
+  const excludeId = props.excludeId ?? null
+  return (
+    list.find(
+      (i) =>
+        i.id !== excludeId &&
+        (i.nama_barang ?? '').trim().toLowerCase() === name &&
+        i.lokasi === loc,
+    ) ?? null
+  )
+})
+
+const hasBlockingDuplicate = computed(
+  () => props.mode === 'create' && duplicateMatch.value !== null,
+)
+
+function onOpenExisting() {
+  if (duplicateMatch.value) emit('open-existing', duplicateMatch.value)
 }
 
 function validate(): InventoryPayload | null {
@@ -82,6 +110,11 @@ function validate(): InventoryPayload | null {
 }
 
 function onSubmit() {
+  if (hasBlockingDuplicate.value) {
+    clientError.value =
+      'Nama ini sudah ada di lokasi tersebut. Silakan buka item yang sudah ada untuk mengedit, atau gunakan nama lain.'
+    return
+  }
   const payload = validate()
   if (!payload) return
   emit('submit', payload)
@@ -98,6 +131,26 @@ function onSubmit() {
       <label class="text-sm font-medium text-grey-800">Nama Barang</label>
       <Input v-model="namaBarang" placeholder="Contoh: Massage Oil, Jepit Rambut" />
       <p v-if="fieldError('nama_barang')" class="text-xs text-red-600">{{ fieldError('nama_barang') }}</p>
+      <div
+        v-if="duplicateMatch"
+        class="mt-1 flex flex-col gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <span>
+          Item <strong>"{{ duplicateMatch.nama_barang }}"</strong> sudah ada di lokasi
+          <strong>{{ duplicateMatch.lokasi }}</strong> (stok saat ini: {{ duplicateMatch.jumlah_stok }}).
+          <template v-if="mode === 'create'">Silakan edit item yang sudah ada.</template>
+        </span>
+        <Button
+          v-if="mode === 'create'"
+          type="button"
+          variant="outline"
+          size="sm"
+          class="h-7 border-amber-300 text-amber-900 hover:bg-amber-100"
+          @click="onOpenExisting"
+        >
+          Buka untuk edit
+        </Button>
+      </div>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
@@ -155,7 +208,11 @@ function onSubmit() {
 
     <div class="flex justify-end gap-2 pt-2">
       <Button type="button" variant="outline" :disabled="isLoading" @click="emit('cancel')">Batal</Button>
-      <Button type="submit" class="bg-primary-800 hover:bg-primary-900" :disabled="isLoading">
+      <Button
+        type="submit"
+        class="bg-primary-800 hover:bg-primary-900"
+        :disabled="isLoading || hasBlockingDuplicate"
+      >
         {{ isLoading ? 'Menyimpan...' : mode === 'create' ? 'Simpan' : 'Perbarui' }}
       </Button>
     </div>
