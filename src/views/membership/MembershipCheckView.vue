@@ -203,16 +203,18 @@ function getStatusLabel(status: string) {
             </div>
           </div>
 
-          <div class="mt-4 flex items-center justify-between">
+          <div class="mt-2 space-y-1">
             <Typography variant="b3" color="text-grey-600">
               {{ totalBookingCompleted }} / 10 booking
             </Typography>
-            <div class="flex gap-4">
+            <div class="relative h-5">
               <Typography
                 v-for="milestone in MILESTONES"
                 :key="`${milestone.booking}-label`"
                 variant="c2"
                 color="text-grey-500"
+                class="absolute top-0 -translate-x-1/2"
+                :style="{ left: getMarkerLeftPosition(milestone.booking) }"
               >
                 {{ milestone.booking }}
               </Typography>
