@@ -203,11 +203,11 @@ function getStatusLabel(status: string) {
             </div>
           </div>
 
-          <div class="mt-2 space-y-1">
+          <div class="mt-4 flex items-center justify-between">
             <Typography variant="b3" color="text-grey-600">
               {{ totalBookingCompleted }} / 10 booking
             </Typography>
-            <div class="relative h-5">
+            <div class="flex gap-4">
               <Typography
                 v-for="milestone in MILESTONES"
                 :key="`${milestone.booking}-label`"

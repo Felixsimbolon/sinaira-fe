@@ -31,6 +31,19 @@ const router = createRouter({
       component: () => import('../views/review/ReviewCreateView.vue'),
     },
     {
+      path: '/promos',
+      name: 'public-promos',
+      component: () => import('../views/promo/PromoListView.vue'),
+    },
+    {
+      path: '/promos/:id',
+      name: 'public-promo-detail',
+      component: () => import('../views/promo/PromoDetailView.vue'),
+    },
+
+    // Alias ke inventori admin (OWNER)
+    { path: '/inventory', redirect: '/admin/inventory' },
+    {
       path: '/membership',
       name: 'membership-check',
       component: () => import('@/views/membership/MembershipCheckView.vue'),
@@ -110,6 +123,30 @@ const router = createRouter({
           meta: { allowedRoles: ['THERAPIST'] },
         },
         {
+          path: 'supply-requests',
+          name: 'admin-supply-requests',
+          component: () => import('../views/admin/SupplyRequestReviewListView.vue'),
+          meta: { allowedRoles: ['SUPERVISOR'] },
+        },
+        {
+          path: 'supply-requests/:id',
+          name: 'admin-supply-requests-detail',
+          component: () => import('../views/admin/SupplyRequestReviewDetailView.vue'),
+          meta: { allowedRoles: ['SUPERVISOR'] },
+        },
+        {
+          path: 'my-supply-requests',
+          name: 'admin-my-supply-requests',
+          component: () => import('../views/admin/SupplyRequestListView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
+        },
+        {
+          path: 'supply-requests/create',
+          name: 'admin-supply-requests-create',
+          component: () => import('../views/admin/SupplyRequestCreateView.vue'),
+          meta: { allowedRoles: ['THERAPIST'] },
+        },
+        {
           path: 'bookings',
           name: 'admin-bookings',
           component: () => import('../views/admin/BookingListView.vue'),
@@ -126,6 +163,12 @@ const router = createRouter({
           name: 'admin-reviews',
           component: () => import('../views/admin/ReviewListView.vue'),
           meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
+        },
+        {
+          path: 'membership',
+          name: 'admin-membership',
+          component: () => import('@/views/membership/MembershipCheckView.vue'),
+          meta: { disallowTherapist: true },
         },
         {
           path: 'performance-summary',
@@ -149,6 +192,54 @@ const router = createRouter({
           name: 'admin-layanan-edit',
           component: () => import('../views/admin/LayananEditView.vue'),
           meta: { disallowTherapist: true },
+        },
+        {
+          path: 'inventory',
+          name: 'admin-inventory',
+          component: () => import('../views/admin/InventoryListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
+        },
+        {
+          path: 'inventory/create',
+          name: 'admin-inventory-create',
+          component: () => import('../views/admin/InventoryCreateView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
+        },
+        {
+          path: 'promos',
+          name: 'admin-promos',
+          component: () => import('../views/admin/PromoListView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'recommendations/promos',
+          name: 'admin-recommendations-promos',
+          component: () => import('../views/admin/RecommendationPromoListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
+        },
+        {
+          path: 'promos/create',
+          name: 'admin-promos-create',
+          component: () => import('../views/admin/PromoCreateView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/:id',
+          name: 'admin-promos-detail',
+          component: () => import('../views/admin/PromoDetailView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'promos/:id/edit',
+          name: 'admin-promos-edit',
+          component: () => import('../views/admin/PromoEditView.vue'),
+          meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'supply-assignments',
+          name: 'admin-supply-assignments',
+          component: () => import('../views/admin/SupplyAssignmentListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
         },
       ],
     },

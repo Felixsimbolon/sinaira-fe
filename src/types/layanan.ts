@@ -5,6 +5,18 @@ export interface LayananKategori {
   updated_at: string
 }
 
+export interface KebutuhanBahanPayload {
+  item_id: number;
+  jumlah_per_use: number;
+}
+
+export interface KebutuhanBahanResponse {
+  id?: number;
+  item_id: number;
+  item_nama?: string;
+  jumlah_per_use: number;
+}
+
 export interface Layanan {
   id: string
   kategori_id: string
@@ -14,6 +26,7 @@ export interface Layanan {
   deskripsi: string | null
   harga: number
   is_active: boolean
+  kebutuhan_bahan?: KebutuhanBahanResponse[]
   created_at: string
   updated_at: string
 }
@@ -25,6 +38,7 @@ export interface LayananCreatePayload {
   deskripsi?: string | null
   harga: number
   is_active?: boolean
+  kebutuhan_bahan?: KebutuhanBahanPayload[]
 }
 
 export interface LayananKategoriCreatePayload {

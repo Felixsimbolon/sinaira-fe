@@ -28,6 +28,7 @@ import {
   BarChart3,
   LogOut,
   Sparkles,
+  Target,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -39,6 +40,7 @@ interface SidebarItem {
   to: string
   disabled?: boolean
   therapistOnly?: boolean
+  allowedRoles?: Array<'OWNER' | 'SUPERVISOR' | 'ADMIN' | 'THERAPIST'>
 }
 
 const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
@@ -50,15 +52,28 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
       { title: 'Terapis', icon: UserCog, to: '/admin/therapists' },
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
       { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
-      { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
-      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', disabled: true },
+      { title: 'Inventori', icon: Package, to: '/admin/inventory', allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
+      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', allowedRoles: ['SUPERVISOR'] },
+      { title: 'Request Alat Saya', icon: PackageSearch, to: '/admin/my-supply-requests', therapistOnly: true },
+      {
+        title: 'Supply Assignment',
+        icon: PackageSearch,
+        to: '/admin/supply-assignments',
+        allowedRoles: ['OWNER', 'SUPERVISOR'],
+      },
     ],
   },
   {
     label: 'PEMASARAN',
     items: [
-      { title: 'Membership', icon: Award, to: '/admin/membership', disabled: true },
-      { title: 'Promo & Event', icon: Megaphone, to: '/admin/promo', disabled: true },
+      { title: 'Membership', icon: Award, to: '/admin/membership' },
+      { title: 'Event & Promo', icon: Megaphone, to: '/admin/promos', allowedRoles: ['OWNER'] },
+      {
+        title: 'Rekomendasi Promo',
+        icon: Target,
+        to: '/admin/recommendations/promos',
+        allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'],
+      },
     ],
   },
   {
@@ -108,6 +123,8 @@ const filteredSidebarMenu = computed(() => {
     const allowedPaths = new Set([
       '/admin/my-sessions',
       '/admin/inventory',
+      '/admin/my-supply-requests',
+      '/admin/supply-requests/create',
       '/admin/supply-requests',
     ])
 
@@ -122,7 +139,10 @@ const filteredSidebarMenu = computed(() => {
   return sidebarMenu
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.therapistOnly && !disallowedPaths.has(item.to)),
+      items: group.items.filter((item) => {
+        if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) return false
+        return !item.therapistOnly && !disallowedPaths.has(item.to)
+      }),
     }))
     .filter((group) => group.items.length > 0)
 })
