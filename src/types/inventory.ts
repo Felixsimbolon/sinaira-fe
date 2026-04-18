@@ -19,3 +19,9 @@ export interface InventoryPayload {
   threshold_minimum: number
   keterangan: string
 }
+
+export interface InventoryDuplicateError {
+  detail?: string
+  code?: 'duplicate_inventory'
+  existing_item?: InventoryItem
+}

@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AxiosError } from 'axios'
 import { getLayananDetail, updateLayanan } from '@/api/layanan'
-import type { Layanan } from '@/types/layanan'
+import type { Layanan, LayananCreatePayload } from '@/types/layanan'
 import Typography from '@/components/common/Typography.vue'
 import LayananForm from '@/components/layanan/LayananForm.vue'
 
@@ -27,14 +27,7 @@ onMounted(async () => {
   }
 })
 
-async function handleSubmit(data: {
-  kategori_id: string
-  nama: string
-  durasi_menit: number
-  deskripsi: string | null
-  harga: number
-  is_active: boolean
-}) {
+async function handleSubmit(data: LayananCreatePayload) {
   if (!layanan.value) return
   isLoading.value = true
   serverErrors.value = {}
@@ -81,6 +74,7 @@ async function handleSubmit(data: {
           deskripsi: layanan.deskripsi,
           harga: layanan.harga,
           is_active: layanan.is_active,
+          kebutuhan_bahan: layanan.kebutuhan_bahan,
         }"
         @submit="handleSubmit"
         @cancel="router.back()"

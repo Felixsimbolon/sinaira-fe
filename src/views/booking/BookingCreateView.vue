@@ -80,6 +80,11 @@ const TREATMENT_TIME_SLOTS = [
 ]
 const REFERRAL_OPTIONS = ['Instagram', 'Teman', 'Keluarga', 'Lainnya'] as const
 
+/** Strips spaces, +, dashes, etc. so API receives digits-only `no_hp` (backend requirement). */
+function digitsOnlyPhone(raw: string): string {
+  return raw.replace(/\D/g, '')
+}
+
 function formatDateForInput(date: Date): string {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -354,6 +359,25 @@ function handleAddressBlur() {
   }, 180)
 }
 
+function extractFirstDrfMessage(value: unknown): string | null {
+  if (value == null) return null
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const msg = extractFirstDrfMessage(item)
+      if (msg) return msg
+    }
+    return null
+  }
+  if (typeof value === 'object') {
+    for (const key of Object.keys(value as Record<string, unknown>)) {
+      const msg = extractFirstDrfMessage((value as Record<string, unknown>)[key])
+      if (msg) return msg
+    }
+  }
+  return null
+}
+
 function extractApiErrorMessage(apiError: any): string | null {
   if (!apiError) return null
 
@@ -365,36 +389,29 @@ function extractApiErrorMessage(apiError: any): string | null {
     return apiError.detail
   }
 
+  if (apiError.detail !== undefined) {
+    const fromDetail = extractFirstDrfMessage(apiError.detail)
+    if (fromDetail) return fromDetail
+  }
+
   if (typeof apiError.error === 'string') {
     return apiError.error
   }
 
-  const firstField = Object.keys(apiError)[0]
-  if (!firstField) return null
-
-  const firstValue = apiError[firstField]
-  if (Array.isArray(firstValue) && typeof firstValue[0] === 'string') {
-    return firstValue[0]
-  }
-
-  if (typeof firstValue === 'string') {
-    return firstValue
-  }
-
-  return null
+  return extractFirstDrfMessage(apiError)
 }
 
 async function continueToFormStepTwo() {
   errorMessage.value = ''
-  const sanitizedPhone = form.no_hp.trim()
+  const sanitizedPhone = digitsOnlyPhone(form.no_hp.trim())
 
   if (!sanitizedPhone) {
     errorMessage.value = 'Nomor HP wajib diisi.'
     return
   }
 
-  if (!/^\d+$/.test(sanitizedPhone)) {
-    errorMessage.value = 'Nomor HP harus berisi angka saja.'
+  if (sanitizedPhone.length < 10 || sanitizedPhone.length > 15) {
+    errorMessage.value = 'Nomor HP harus antara 10-15 digit (contoh: 081234567890 atau 6281234567890).'
     return
   }
 
@@ -482,6 +499,14 @@ function restoreSubmittedState() {
 async function submitBooking() {
   errorMessage.value = ''
   successSummary.value = null
+
+  const phoneDigits = digitsOnlyPhone((form.no_hp ?? '').trim())
+  if (!phoneDigits || phoneDigits.length < 10 || phoneDigits.length > 15) {
+    errorMessage.value =
+      'Nomor HP tidak valid. Isi 10-15 digit; tanda +, spasi, atau strip akan dihapus otomatis.'
+    return
+  }
+  form.no_hp = phoneDigits
 
   if (!selectedLayananNames.value.length) {
     errorMessage.value = 'Pilih minimal satu layanan.'
@@ -650,7 +675,12 @@ async function submitBooking() {
 
         <div class="grid gap-2">
           <Typography variant="label">No. HP <span class="text-red-500">*</span></Typography>
-          <Input v-model="form.no_hp" placeholder="081234567890" required class="h-11" />
+          <Input
+            v-model="form.no_hp"
+            placeholder="081234567890 atau +62 812-3456-7890"
+            required
+            class="h-11"
+          />
         </div>
 
         <div v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
