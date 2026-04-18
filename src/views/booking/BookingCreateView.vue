@@ -2,6 +2,7 @@
 import { computed, reactive, ref, onMounted } from 'vue'
 import { checkPhoneBooking, createBooking } from '@/api/booking'
 import { getLayananList } from '@/api/layanan'
+import PublicNavbar from '@/components/layout/PublicNavbar.vue'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -545,6 +546,8 @@ async function submitBooking() {
 
 <template>
   <div class="min-h-screen bg-[radial-gradient(1200px_500px_at_50%_-10%,rgba(35,92,69,0.18),transparent),linear-gradient(to_bottom,#f8fffb,#ffffff,#f8faf8)]">
+    <PublicNavbar />
+
     <div class="mx-auto max-w-5xl space-y-6 p-6 md:p-10">
       <section class="overflow-hidden rounded-[30px] border border-primary-100/70 bg-white/95 shadow-[0_20px_70px_rgba(34,84,64,0.12)]">
         <div class="grid gap-6 px-6 py-8 md:grid-cols-[1.4fr_0.8fr] md:px-10 md:py-10">

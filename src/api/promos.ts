@@ -75,6 +75,13 @@ export async function getPublicPromos(params: PromoListParams = {}) {
   return { data }
 }
 
+export async function getActivePromos(params: PromoListParams = {}) {
+  const { data } = await getPublicPromos(params)
+  return {
+    data: data.filter((promo) => promo.computed_status === 'active'),
+  }
+}
+
 export function getPublicPromoById(id: number) {
   return apiClient.get<Promo>(`/api/promos/${id}`)
 }
