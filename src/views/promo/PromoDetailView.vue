@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Calendar } from 'lucide-vue-next'
+import PublicNavbar from '@/components/layout/PublicNavbar.vue'
 import { getPublicPromoById } from '@/api/promos'
 import type { Promo } from '@/types/promo'
 import Typography from '@/components/common/Typography.vue'
@@ -93,8 +94,10 @@ const statusBadges = computed(() => {
 </script>
 
 <template>
-  <main class="min-h-screen bg-[radial-gradient(circle_at_top,rgba(244,233,220,0.8),transparent_45%),linear-gradient(180deg,#fffdf8_0%,#fff_45%,#faf7f2_100%)] px-4 py-8 md:px-8 md:py-10">
-    <div class="mx-auto max-w-6xl space-y-6">
+  <main class="min-h-screen bg-[radial-gradient(1200px_500px_at_50%_-10%,rgba(35,92,69,0.18),transparent),linear-gradient(to_bottom,#f8fffb,#ffffff,#f8faf8)]">
+    <PublicNavbar />
+
+    <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8 md:py-10">
       <button class="inline-flex items-center gap-2 text-sm text-grey-500 transition-colors hover:text-grey-800" @click="router.push('/promos')">
         <ArrowLeft class="size-4" />
         Kembali ke daftar

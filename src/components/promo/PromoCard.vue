@@ -14,7 +14,7 @@ const props = defineProps<{
 </script>
 
 <template>
-  <article class="group overflow-hidden rounded-2xl border border-grey-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+  <article class="group overflow-hidden rounded-[1.75rem] border border-primary-100/70 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg">
     <RouterLink :to="to" class="block">
       <div class="relative aspect-16/10 overflow-hidden bg-linear-to-br from-primary-100 via-white to-grey-100">
         <img
