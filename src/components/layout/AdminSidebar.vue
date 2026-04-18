@@ -28,6 +28,7 @@ import {
   BarChart3,
   LogOut,
   Sparkles,
+  Target,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -51,16 +52,28 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
       { title: 'Terapis', icon: UserCog, to: '/admin/therapists' },
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
       { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
-      { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
+      { title: 'Inventori', icon: Package, to: '/admin/inventory', allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
       { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', allowedRoles: ['SUPERVISOR'] },
       { title: 'Request Alat Saya', icon: PackageSearch, to: '/admin/my-supply-requests', therapistOnly: true },
+      {
+        title: 'Supply Assignment',
+        icon: PackageSearch,
+        to: '/admin/supply-assignments',
+        allowedRoles: ['OWNER', 'SUPERVISOR'],
+      },
     ],
   },
   {
     label: 'PEMASARAN',
     items: [
-      { title: 'Membership', icon: Award, to: '/admin/membership', disabled: true },
+      { title: 'Membership', icon: Award, to: '/admin/membership' },
       { title: 'Event & Promo', icon: Megaphone, to: '/admin/promos', allowedRoles: ['OWNER'] },
+      {
+        title: 'Rekomendasi Promo',
+        icon: Target,
+        to: '/admin/recommendations/promos',
+        allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'],
+      },
     ],
   },
   {
@@ -112,6 +125,7 @@ const filteredSidebarMenu = computed(() => {
       '/admin/inventory',
       '/admin/my-supply-requests',
       '/admin/supply-requests/create',
+      '/admin/supply-requests',
     ])
 
     return sidebarMenu

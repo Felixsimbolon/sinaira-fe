@@ -15,13 +15,16 @@ import {
   getLayananKategoriList,
   createLayananKategori,
 } from '@/api/layanan'
-import type { LayananKategori, Layanan } from '@/types/layanan'
+import type { LayananKategori, Layanan, KebutuhanBahanPayload } from '@/types/layanan'
+import { getInventoryList } from '@/api/inventory'
+import type { InventoryItem } from '@/types/inventory'
+import { Trash2, Plus } from 'lucide-vue-next'
 
 const props = defineProps<{
   mode?: 'create' | 'edit'
   isLoading?: boolean
   serverErrors?: Record<string, string[]>
-  initial?: Partial<Omit<Layanan, 'kategori' | 'id' | 'created_at' | 'updated_at'>>
+  initial?: Partial<Omit<Layanan, 'kategori' | 'id' | 'created_at' | 'updated_at'>> & { kebutuhan_bahan?: any[] }
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +35,7 @@ const emit = defineEmits<{
     deskripsi: string | null
     harga: number
     is_active: boolean
+    kebutuhan_bahan: KebutuhanBahanPayload[]
   }]
   cancel: []
 }>()
@@ -60,6 +64,23 @@ const isAddingKategori = ref(false)
 const isKategoriLoading = ref(false)
 const kategoriError = ref('')
 
+// ── Kebutuhan Bahan ───────────────────────────────────────────────
+const kebutuhanBahan = ref<Array<{ item_id: string | number, jumlah_per_use: string | number }>>([])
+const inventoryItems = ref<InventoryItem[]>([])
+const kebutuhanBahanTouched = ref(false)
+
+const usedItemIds = computed(() => {
+  return new Set(kebutuhanBahan.value.map(b => b.item_id).filter(id => id !== ''))
+})
+
+function addBahan() {
+  kebutuhanBahan.value.push({ item_id: '', jumlah_per_use: '' })
+}
+
+function removeBahan(index: number) {
+  kebutuhanBahan.value.splice(index, 1)
+}
+
 async function loadKategori() {
   try {
     const { data } = await getLayananKategoriList()
@@ -69,7 +90,19 @@ async function loadKategori() {
   }
 }
 
-onMounted(loadKategori)
+async function loadInventory() {
+  try {
+    const { data } = await getInventoryList()
+    inventoryItems.value = data
+  } catch {
+    // silent
+  }
+}
+
+onMounted(() => {
+  loadKategori()
+  loadInventory()
+})
 
 async function handleAddKategori() {
   const name = newKategoriName.value.trim()
@@ -104,6 +137,12 @@ watch(
       harga: val.harga ?? '',
       is_active: val.is_active ?? true,
     }
+    if (val.kebutuhan_bahan) {
+      kebutuhanBahan.value = val.kebutuhan_bahan.map(kb => ({
+        item_id: kb.item_id,
+        jumlah_per_use: kb.jumlah_per_use,
+      }))
+    }
   },
   { immediate: true },
 )
@@ -119,6 +158,19 @@ const validationErrors = computed(() => {
     errors.durasi_menit = 'Durasi harus lebih dari 0 menit.'
   if (touched.value.harga && (!form.value.harga || Number(form.value.harga) <= 0))
     errors.harga = 'Harga harus lebih dari 0.'
+    
+  if (kebutuhanBahanTouched.value) {
+    const itemIds = kebutuhanBahan.value.map(b => b.item_id).filter(id => id !== '')
+    if (new Set(itemIds).size !== itemIds.length) {
+      errors.kebutuhan_bahan = 'Terdapat barang yang sama, tidak boleh ada duplikat.'
+    } else {
+      const invalidBahan = kebutuhanBahan.value.some(b => b.item_id === '' || !b.jumlah_per_use || Number(b.jumlah_per_use) <= 0)
+      if (invalidBahan) {
+        errors.kebutuhan_bahan = 'Barang wajib dipilih dan jumlah per sesi harus lebih dari 0.'
+      }
+    }
+  }
+
   return errors
 })
 
@@ -131,20 +183,24 @@ function getError(field: string): string {
 
 function touchAll() {
   touched.value = { kategori_id: true, nama: true, durasi_menit: true, harga: true }
+  kebutuhanBahanTouched.value = true
 }
 
 function isValid(): boolean {
-  return (
-    !!form.value.kategori_id &&
-    !!form.value.nama.trim() &&
-    Number(form.value.durasi_menit) > 0 &&
-    Number(form.value.harga) > 0
-  )
+  return Object.keys(validationErrors.value).length === 0
 }
 
 function handleSubmit() {
   touchAll()
   if (!isValid()) return
+  
+  const formattedBahan = kebutuhanBahan.value
+    .filter(b => b.item_id !== '' && Number(b.jumlah_per_use) > 0)
+    .map(b => ({
+      item_id: Number(b.item_id),
+      jumlah_per_use: Number(b.jumlah_per_use),
+    }))
+    
   emit('submit', {
     kategori_id: form.value.kategori_id,
     nama: form.value.nama.trim(),
@@ -152,6 +208,7 @@ function handleSubmit() {
     deskripsi: form.value.deskripsi.trim() || null,
     harga: Number(form.value.harga),
     is_active: form.value.is_active,
+    kebutuhan_bahan: formattedBahan,
   })
 }
 </script>
@@ -252,6 +309,78 @@ function handleSubmit() {
         />
         <p v-if="getError('harga')" class="text-xs text-red-500">{{ getError('harga') }}</p>
       </div>
+    </div>
+
+    <!-- Kebutuhan Bahan -->
+    <div class="space-y-4 rounded-lg border border-grey-200 bg-white p-4 shadow-sm">
+      <div class="flex justify-between items-center bg-grey-50 -mx-4 -mt-4 px-4 py-3 rounded-t-lg border-b mb-4">
+        <div>
+          <Typography variant="b2" class="font-semibold text-grey-800">Kebutuhan Bahan</Typography>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          class="flex items-center gap-1 bg-white"
+          @click="addBahan"
+        >
+          <Plus class="size-4" />
+          <span class="text-sm">Tambah Bahan</span>
+        </Button>
+      </div>
+
+      <p class="text-xs text-grey-500 mb-2">Pilih bahan dan tentukan jumlah yang dikonsumsi per 1 sesi layanan.</p>
+
+      <div v-if="kebutuhanBahan.length === 0" class="text-center py-6 text-sm text-grey-400 bg-grey-50 rounded border border-dashed">
+        Belum ada bahan yang ditambahkan.
+      </div>
+
+      <div class="space-y-3">
+        <div
+          v-for="(bahan, index) in kebutuhanBahan"
+          :key="index"
+          class="flex items-start gap-3"
+        >
+          <div class="flex-1 space-y-1">
+            <Select
+              v-model="bahan.item_id"
+              @update:model-value="kebutuhanBahanTouched = true"
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Pilih persediaan barang..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="item in inventoryItems"
+                  :key="item.id"
+                  :value="String(item.id)"
+                  :disabled="usedItemIds.has(String(item.id)) && String(bahan.item_id) !== String(item.id)"
+                >
+                  {{ item.nama_barang }} (Stok: {{ item.jumlah_stok }})
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div class="w-32 space-y-1">
+            <Input
+              v-model.number="bahan.jumlah_per_use"
+              type="number"
+              min="1"
+              placeholder="Jml per sesi"
+              @blur="kebutuhanBahanTouched = true"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            class="text-red-500 hover:text-red-700 hover:bg-red-50 size-9 p-0"
+            @click="removeBahan(index)"
+          >
+            <Trash2 class="size-4" />
+          </Button>
+        </div>
+      </div>
+      <p v-if="getError('kebutuhan_bahan')" class="text-xs text-red-500 mt-2">{{ getError('kebutuhan_bahan') }}</p>
     </div>
 
     <!-- Deskripsi (opsional) -->

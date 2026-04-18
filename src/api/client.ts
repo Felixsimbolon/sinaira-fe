@@ -33,6 +33,7 @@ function isPublicEndpoint(url: string, method: string) {
 
   if (url === '/api/reviews/context/' && normalizedMethod === 'get') return true
   if (url === '/api/reviews/' && normalizedMethod === 'post') return true
+  if (url === '/api/membership/check' && normalizedMethod === 'get') return true
 
   return false
 }

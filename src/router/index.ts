@@ -43,6 +43,11 @@ const router = createRouter({
 
     // Alias ke inventori admin (OWNER)
     { path: '/inventory', redirect: '/admin/inventory' },
+    {
+      path: '/membership',
+      name: 'membership-check',
+      component: () => import('@/views/membership/MembershipCheckView.vue'),
+    },
 
     // ── Admin: login (public) ──────────────────────────────────────
     {
@@ -160,6 +165,12 @@ const router = createRouter({
           meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
         },
         {
+          path: 'membership',
+          name: 'admin-membership',
+          component: () => import('@/views/membership/MembershipCheckView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
           path: 'performance-summary',
           name: 'admin-performance-summary',
           component: () => import('../views/admin/TherapistPerformanceSummaryView.vue'),
@@ -186,19 +197,25 @@ const router = createRouter({
           path: 'inventory',
           name: 'admin-inventory',
           component: () => import('../views/admin/InventoryListView.vue'),
-          meta: { allowedRoles: ['OWNER'] },
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
         },
         {
           path: 'inventory/create',
           name: 'admin-inventory-create',
           component: () => import('../views/admin/InventoryCreateView.vue'),
-          meta: { allowedRoles: ['OWNER'] },
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
         },
         {
           path: 'promos',
           name: 'admin-promos',
           component: () => import('../views/admin/PromoListView.vue'),
           meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'recommendations/promos',
+          name: 'admin-recommendations-promos',
+          component: () => import('../views/admin/RecommendationPromoListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
         },
         {
           path: 'promos/create',
@@ -217,6 +234,12 @@ const router = createRouter({
           name: 'admin-promos-edit',
           component: () => import('../views/admin/PromoEditView.vue'),
           meta: { allowedRoles: ['OWNER'] },
+        },
+        {
+          path: 'supply-assignments',
+          name: 'admin-supply-assignments',
+          component: () => import('../views/admin/SupplyAssignmentListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
         },
       ],
     },

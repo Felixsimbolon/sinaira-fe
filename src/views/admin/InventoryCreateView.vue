@@ -1,21 +1,43 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AxiosError } from 'axios'
-import { createInventoryItem } from '@/api/inventory'
+import { createInventoryItem, getInventoryList } from '@/api/inventory'
 import Typography from '@/components/common/Typography.vue'
 import InventoryForm from '@/components/inventory/InventoryForm.vue'
-import type { InventoryPayload } from '@/types/inventory'
+import type { InventoryDuplicateError, InventoryItem, InventoryPayload } from '@/types/inventory'
 
 const router = useRouter()
 const isLoading = ref(false)
 const serverErrors = ref<Record<string, string[]>>({})
 const successMessage = ref('')
+const infoMessage = ref('')
+const existingItems = ref<InventoryItem[]>([])
+
+onMounted(async () => {
+  try {
+    const { data } = await getInventoryList()
+    existingItems.value = Array.isArray(data) ? data : []
+  } catch {
+    existingItems.value = []
+  }
+})
+
+function openExistingItem(item: InventoryItem) {
+  router.push({
+    path: '/admin/inventory',
+    query: {
+      editId: String(item.id),
+      duplicateName: item.nama_barang,
+    },
+  })
+}
 
 async function handleSubmit(payload: InventoryPayload) {
   isLoading.value = true
   serverErrors.value = {}
   successMessage.value = ''
+  infoMessage.value = ''
   try {
     await createInventoryItem(payload)
     successMessage.value = 'Barang berhasil ditambahkan.'
@@ -23,11 +45,31 @@ async function handleSubmit(payload: InventoryPayload) {
       router.push('/admin/inventory')
     }, 400)
   } catch (err) {
-    const axiosErr = err as AxiosError<Record<string, string[]>>
-    if (axiosErr.response?.status === 403) {
+    const axiosErr = err as AxiosError<InventoryDuplicateError & Record<string, unknown>>
+    const status = axiosErr.response?.status
+    const data = axiosErr.response?.data
+
+    if (status === 409 && data && typeof data === 'object' && 'existing_item' in data && data.existing_item) {
+      const existing = data.existing_item
+      infoMessage.value =
+        data.detail ||
+        `Item "${existing.nama_barang}" sudah ada di lokasi ${existing.lokasi}. Mengarahkan ke halaman edit...`
+      setTimeout(() => {
+        router.push({
+          path: '/admin/inventory',
+          query: {
+            editId: String(existing.id),
+            duplicateName: existing.nama_barang,
+          },
+        })
+      }, 900)
+      return
+    }
+
+    if (status === 403) {
       serverErrors.value = { detail: ['Anda tidak memiliki izin.'] }
-    } else if (axiosErr.response?.data && typeof axiosErr.response.data === 'object') {
-      const d = axiosErr.response.data as Record<string, unknown>
+    } else if (data && typeof data === 'object') {
+      const d = data as Record<string, unknown>
       const norm: Record<string, string[]> = {}
       for (const [k, v] of Object.entries(d)) {
         if (Array.isArray(v)) norm[k] = v.map(String)
@@ -54,6 +96,12 @@ async function handleSubmit(payload: InventoryPayload) {
       {{ successMessage }}
     </div>
     <div
+      v-if="infoMessage"
+      class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+    >
+      {{ infoMessage }}
+    </div>
+    <div
       v-if="serverErrors.detail?.length"
       class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
@@ -65,8 +113,10 @@ async function handleSubmit(payload: InventoryPayload) {
         mode="create"
         :is-loading="isLoading"
         :server-errors="serverErrors"
+        :existing-items="existingItems"
         @submit="handleSubmit"
         @cancel="router.back()"
+        @open-existing="openExistingItem"
       />
     </div>
   </div>

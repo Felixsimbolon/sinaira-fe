@@ -5,19 +5,13 @@ import type { AxiosError } from 'axios'
 import { createLayanan } from '@/api/layanan'
 import Typography from '@/components/common/Typography.vue'
 import LayananForm from '@/components/layanan/LayananForm.vue'
+import type { LayananCreatePayload } from '@/types/layanan'
 
 const router = useRouter()
 const isLoading = ref(false)
 const serverErrors = ref<Record<string, string[]>>({})
 
-async function handleSubmit(data: {
-  kategori_id: string
-  nama: string
-  durasi_menit: number
-  deskripsi: string | null
-  harga: number
-  is_active: boolean
-}) {
+async function handleSubmit(data: LayananCreatePayload) {
   isLoading.value = true
   serverErrors.value = {}
   try {
