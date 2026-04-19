@@ -66,16 +66,16 @@ const statusBadges = computed(() => {
     {
       label: promo.value.posting_state === 'published' ? 'Published' : promo.value.posting_state === 'draft' ? 'Draft' : 'Archived',
       className: promo.value.posting_state === 'published'
-        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-        : 'border-grey-200 bg-grey-100 text-grey-600',
+        ? 'border-primary-300 bg-primary-100 text-primary-800'
+        : 'border-sand-300 bg-sand-200 text-grey-600',
     },
     {
       label: promo.value.computed_status === 'active' ? 'Aktif' : promo.value.computed_status === 'scheduled' ? 'Terjadwal' : 'Kedaluwarsa',
       className: promo.value.computed_status === 'active'
-        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+        ? 'border-primary-300 bg-primary-100 text-primary-800'
         : promo.value.computed_status === 'scheduled'
-          ? 'border-amber-200 bg-amber-50 text-amber-700'
-          : 'border-grey-200 bg-grey-100 text-grey-600',
+          ? 'border-sand-300 bg-sand-200 text-grey-700'
+          : 'border-sand-300 bg-sand-200 text-grey-600',
     },
     {
       label: promo.value.availability_status === 'available'
@@ -84,17 +84,17 @@ const statusBadges = computed(() => {
           ? 'Segera Hadir'
           : 'Tertutup',
       className: promo.value.availability_status === 'available'
-        ? 'border-teal-200 bg-teal-50 text-teal-700'
+        ? 'border-primary-300 bg-primary-100 text-primary-800'
         : promo.value.availability_status === 'coming_soon'
-          ? 'border-cyan-200 bg-cyan-50 text-cyan-700'
-          : 'border-grey-200 bg-grey-100 text-grey-600',
+          ? 'border-sand-300 bg-sand-200 text-grey-700'
+          : 'border-sand-300 bg-sand-200 text-grey-600',
     },
   ]
 })
 </script>
 
 <template>
-  <main class="min-h-screen bg-[radial-gradient(1200px_500px_at_50%_-10%,rgba(35,92,69,0.18),transparent),linear-gradient(to_bottom,#f8fffb,#ffffff,#f8faf8)]">
+  <main class="min-h-screen bg-sand-100 pt-20">
     <PublicNavbar />
 
     <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8 md:py-10">
@@ -112,8 +112,8 @@ const statusBadges = computed(() => {
       </div>
 
       <div v-else-if="promo" class="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <section class="overflow-hidden rounded-4xl border border-grey-200 bg-white shadow-lg">
-          <div class="relative aspect-video bg-linear-to-br from-primary-100 via-white to-grey-100">
+        <section class="overflow-hidden rounded-4xl border border-sand-300 bg-sand-50 shadow-sm">
+          <div class="relative aspect-video bg-linear-to-br from-primary-100 via-sand-50 to-sand-200">
             <img v-if="promo.image" :src="promo.image" :alt="promo.title" class="h-full w-full object-cover" />
             <div v-else class="flex h-full items-center justify-center text-sm text-grey-400">Tidak ada gambar</div>
             <div class="absolute left-4 top-4 flex flex-wrap gap-2">
@@ -134,7 +134,7 @@ const statusBadges = computed(() => {
           </div>
         </section>
 
-        <aside class="space-y-5 rounded-4xl border border-grey-200 bg-white p-6 shadow-lg">
+        <aside class="space-y-5 rounded-4xl border border-sand-300 bg-sand-50 p-6 shadow-sm">
           <div class="space-y-3">
             <Typography variant="s1">Ringkasan</Typography>
             <div class="flex flex-wrap gap-2">

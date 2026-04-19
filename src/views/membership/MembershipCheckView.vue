@@ -18,9 +18,9 @@ import { extractApiErrorMessage } from '@/lib/apiError'
 import type { MembershipStatusResponse } from '@/types/membership'
 
 const MILESTONES = [
-  { booking: 4,  },
-  { booking: 7,  },
-  { booking: 10,},
+  { booking: 4, reward: 'Bonus sesi relaksasi singkat' },
+  { booking: 7, reward: 'Upgrade treatment pilihan' },
+  { booking: 10, reward: 'Gratis sesi spesial loyalty' },
 ] as const
 
 const phoneNumber = ref<string>('')
@@ -35,7 +35,7 @@ const progressPercent = computed(() => {
 })
 const nextMilestoneInfo = computed(() => membershipData.value?.progressKeMilestoneBerikutnya ?? null)
 const achievedMilestones = computed(() => membershipData.value?.milestoneTercapai ?? [])
-const bookingHistory = computed(() => membershipData.value?.bookingHistory ?? [])
+const bookingHistory = computed(() => membershipData.value?.riwayatBookingRingkas ?? [])
 const milestoneCards = computed(() =>
   MILESTONES.map((milestone) => {
     const achieved = achievedMilestones.value.includes(milestone.booking)
