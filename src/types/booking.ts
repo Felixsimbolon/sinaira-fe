@@ -50,6 +50,7 @@ export interface BookingCreatePayload {
   tahu_dari?: string
   notes?: string
   voucher_code?: string
+  promo_id?: number | null
 }
 
 export interface PhoneBookingCheck {

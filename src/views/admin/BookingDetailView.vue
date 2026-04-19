@@ -731,7 +731,7 @@ onMounted(async () => {
                 </p>
               </div>
               <div>
-                <p class="text-[11px] uppercase tracking-wide text-grey-400">Voucher</p>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Voucher / Promo</p>
                 <p class="text-sm font-semibold text-grey-900">{{ booking.voucher_code || '-' }}</p>
               </div>
               <div>
@@ -739,9 +739,9 @@ onMounted(async () => {
                 <p class="text-sm font-semibold text-grey-900">{{ formatCurrency(booking.harga ?? null) }}</p>
               </div>
               <div>
-                <p class="text-[11px] uppercase tracking-wide text-grey-400">Total Pembayaran</p>
+                <p class="text-[11px] uppercase tracking-wide text-grey-400">Total Setelah Voucher/Promo</p>
                 <p class="text-lg font-bold text-grey-900">{{ formatCurrency(booking.total_pembayaran ?? booking.harga ?? null) }}</p>
-                <p class="text-[11px] text-grey-500">Termasuk ongkir/penyesuaian bila ada.</p>
+                <p class="text-[11px] text-grey-500">Sudah termasuk voucher, promo, ongkir, atau penyesuaian lain bila ada.</p>
               </div>
             </div>
 

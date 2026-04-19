@@ -1,45 +1,114 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import PublicNavbar from '@/components/layout/PublicNavbar.vue'
 import PromoCarousel from '@/components/promo/PromoCarousel.vue'
+import { getActivePromos } from '@/api/promos'
+import type { Promo } from '@/types/promo'
+
+const promos = ref<Promo[]>([])
+const defaultHeroImage = 'https://calista.com.tr/media/532bmoz2/spa-nedir.jpg?rmode=max&width=500&height=265'
+
+async function fetchPromos() {
+  try {
+    const { data } = await getActivePromos()
+    promos.value = data
+  } catch {
+    promos.value = []
+  }
+}
+
+onMounted(fetchPromos)
+
+const promoSectionId = 'home-promo-section'
+const heroOpacity = ref(1)
+
+const heroStyle = computed(() => {
+  const image = defaultHeroImage
+  return {
+    backgroundImage: `linear-gradient(180deg, rgba(9, 20, 15, 0.12) 0%, rgba(9, 20, 15, 0.45) 55%, rgba(9, 20, 15, 0.92) 100%), url(${image})`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center center',
+  }
+})
+
+function scrollToPromoSection() {
+  document.getElementById(promoSectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function updateHeroOpacity() {
+  const nextOpacity = Math.max(0, 1 - window.scrollY / 300)
+  heroOpacity.value = Number(nextOpacity.toFixed(3))
+}
+
+onMounted(() => {
+  updateHeroOpacity()
+  window.addEventListener('scroll', updateHeroOpacity, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updateHeroOpacity)
+})
 </script>
 
 <template>
-  <main class="min-h-screen bg-[radial-gradient(1200px_500px_at_50%_-10%,rgba(35,92,69,0.18),transparent),linear-gradient(to_bottom,#f8fffb,#ffffff,#f8faf8)]">
+  <main class="min-h-screen bg-sand-100 pt-20 text-grey-900">
     <PublicNavbar />
 
-    <section class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      <div class="grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-        <div class="space-y-5 rounded-4xl border border-primary-100/70 bg-white/90 p-6 shadow-[0_20px_70px_rgba(34,84,64,0.12)] md:p-8">
-          <div class="inline-flex rounded-full border border-primary-200 bg-primary-50 px-4 py-1 text-sm font-medium text-primary-800">
-            Booking tanpa login
-          </div>
-          <h1 class="text-3xl font-semibold tracking-tight text-grey-900 md:text-5xl">
-            Promo aktif dan booking tersedia dalam satu halaman.
-          </h1>
-          <p class="max-w-2xl text-base leading-7 text-grey-600 md:text-lg">
-            Lihat promo terbaru, lalu lanjut booking dari navbar tanpa harus pindah alur yang berbeda.
-          </p>
-          <div class="flex flex-wrap gap-3">
-            <a href="/booking" class="rounded-full bg-primary-500 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-primary-600">
-              Booking Sekarang
-            </a>
-            <a href="/promos" class="rounded-full border border-grey-200 bg-white px-5 py-3 text-sm font-medium text-grey-700 transition-colors hover:border-primary-300 hover:text-primary-700">
-              Lihat Semua Promo
-            </a>
-          </div>
-        </div>
-
-        <div class="rounded-4xl border border-primary-100/70 bg-[linear-gradient(160deg,#1f5d44,#174732)] p-6 text-white shadow-[0_20px_70px_rgba(34,84,64,0.18)] md:p-8">
-          <p class="text-sm font-medium uppercase tracking-[0.35em] text-secondary-200">Info singkat</p>
-          <div class="mt-4 space-y-3 text-sm leading-6 text-secondary-200">
-            <p>• Booking tanpa login melalui website atau WhatsApp</p>
-            <p>• Promo aktif langsung tampil di homepage</p>
-            <p>• Customer bisa lanjut dari promo ke booking dengan cepat</p>
-          </div>
-        </div>
+    <section class="relative min-h-screen overflow-hidden bg-grey-900 text-white">
+      <div class="absolute inset-0" :style="{ opacity: heroOpacity }">
+        <div class="absolute inset-0" :style="heroStyle" />
+        <div class="absolute inset-0 bg-linear-to-b from-black/30 via-black/55 to-black/80" />
       </div>
 
-      <div class="mt-8">
+      <div class="relative mx-auto flex min-h-[92vh] w-full max-w-7xl flex-col items-center justify-center px-4 pt-28 pb-24 text-center sm:px-6 lg:px-8" :style="{ opacity: heroOpacity }">
+        <p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70">Home spa</p>
+
+        <div class="mt-6 space-y-1">
+          <h1 class="text-[clamp(3.25rem,7vw,5rem)] font-light leading-[0.9] tracking-[-0.03em] text-white">
+            Recharge
+          </h1>
+          <h1 class="text-[clamp(3rem,6.2vw,4.75rem)] font-light italic leading-[0.92] tracking-[-0.03em] text-white/95">
+            your aura.
+          </h1>
+        </div>
+
+        <p class="mt-6 max-w-85 text-sm leading-6 text-white/72">
+          Home spa premium untuk istirahat yang tenang, layanan yang rapi, dan reservasi yang cepat.
+        </p>
+
+        <div class="mt-10 flex flex-col gap-3 sm:flex-row">
+          <RouterLink
+            to="/booking"
+            class="inline-flex items-center justify-center rounded-[2px] border border-sand-300 bg-sand-50 px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.24em] text-grey-900 transition-colors hover:bg-sand-200"
+          >
+            Booking sekarang
+          </RouterLink>
+        </div>
+
+        <button
+          type="button"
+          class="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 text-white/75 transition-opacity hover:text-white"
+          @click="scrollToPromoSection"
+          aria-label="Scroll ke bagian promo"
+        >
+          <span class="text-[10px] font-semibold uppercase tracking-[0.3em]">SCROLL</span>
+          <span class="h-10 w-px bg-white/45" />
+        </button>
+      </div>
+    </section>
+
+    <section class="border-y border-primary-800 bg-primary-900 text-white">
+      <div class="overflow-hidden py-3">
+        <div class="marquee-track whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
+          <span class="mx-4">90 menit · sesi pijatan · ke rumah · tanpa keluar · booking · tanpa login · Batam · Serang · Cilegon ·</span>
+          <span class="mx-4">90 menit · sesi pijatan · ke rumah · tanpa keluar · booking · tanpa login · Batam · Serang · Cilegon ·</span>
+        </div>
+      </div>
+    </section>
+
+    <section :id="promoSectionId" class="border-b border-sand-300 bg-sand-100">
+      <div class="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
         <PromoCarousel />
       </div>
     </section>

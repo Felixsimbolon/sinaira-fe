@@ -24,6 +24,16 @@ export interface Promo {
   cta_enabled: boolean
   cta_label: string
   availability_status: PromoAvailabilityStatus
+  // Condition fields
+  min_total_price?: number | null
+  applicable_service_ids?: string[]
+  // Benefit fields
+  benefit_type?: 'free_service' | 'discount_nominal' | 'discount_percent' | null
+  benefit_free_service_id?: string | null
+  benefit_discount_amount?: number | null
+  benefit_discount_percent?: number | null
+  // Visibility
+  show_in_booking?: boolean
   created_at?: string
   updated_at?: string
 }
@@ -39,6 +49,16 @@ export interface PromoCreatePayload {
   posting_state?: PromoPostingState
   cta_type?: PromoCtaType
   cta_text?: string | null
+  // Condition fields (for promos)
+  min_total_price?: number | null
+  applicable_service_ids?: string[]
+  // Benefit fields (for promos)
+  benefit_type?: 'free_service' | 'discount_nominal' | 'discount_percent' | null
+  benefit_free_service_id?: string | null
+  benefit_discount_amount?: number | null
+  benefit_discount_percent?: number | null
+  // Visibility
+  show_in_booking?: boolean
 }
 
 export interface PromoListParams {
