@@ -8,6 +8,13 @@ interface PaginatedListResponse<T> {
   results: T[]
 }
 
+function normalizeListData<T>(data: T[] | PaginatedListResponse<T>): T[] {
+  if (Array.isArray(data)) {
+    return data
+  }
+  return Array.isArray(data?.results) ? data.results : []
+}
+
 function normalizeParams(params: PromoListParams = {}) {
   const normalized: Record<string, string> = {}
 
@@ -84,4 +91,12 @@ export async function getActivePromos(params: PromoListParams = {}) {
 
 export function getPublicPromoById(id: number) {
   return apiClient.get<Promo>(`/api/promos/${id}`)
+}
+
+export async function getBookingPromos() {
+  const response = await apiClient.get<Promo[] | PaginatedListResponse<Promo>>('/api/promos/booking-promos/')
+  return {
+    ...response,
+    data: normalizeListData(response.data),
+  }
 }

@@ -40,7 +40,7 @@ const progressPercent = computed(() => {
 })
 const nextMilestoneInfo = computed(() => membershipData.value?.progressKeMilestoneBerikutnya ?? null)
 const achievedMilestones = computed(() => membershipData.value?.milestoneTercapai ?? [])
-const bookingHistory = computed(() => membershipData.value?.bookingHistory ?? [])
+const bookingHistory = computed(() => membershipData.value?.riwayatBookingRingkas ?? [])
 const milestoneCards = computed(() =>
   MILESTONES.map((milestone) => {
     const achieved = achievedMilestones.value.includes(milestone.booking)

@@ -20,7 +20,7 @@ async function handleSubmit() {
 
   try {
     const { data } = await login({
-      username: username.value,
+      username: username.value.trim(),
       password: password.value,
     })
 
