@@ -57,6 +57,7 @@ export interface PhoneBookingCheck {
   no_hp: string
   has_bookings: boolean
   bookings_count: number
+  customer_name?: string | null
 }
 
 export interface TherapistInfo {

@@ -35,6 +35,7 @@ const successSummary = ref<{
 } | null>(null)
 const redirectingToWhatsapp = ref(false)
 const customerBookingCount = ref(0)
+const autoFilledName = ref<string | null>(null)
 const selectedLoyaltyVoucherCode = ref<string | null>(null)
 const layananOptions = ref<Layanan[]>([])
 const selectedLayananNames = ref<string[]>([])
@@ -351,6 +352,16 @@ watch(
   },
 )
 
+watch(
+  () => form.no_hp,
+  () => {
+    if (autoFilledName.value && form.nama === autoFilledName.value) {
+      form.nama = ''
+    }
+    autoFilledName.value = null
+  },
+)
+
 function openWhatsappTemplate() {
   window.location.href = whatsappTemplateUrl.value
 }
@@ -371,6 +382,7 @@ function resetBookingFormState() {
   form.voucher_code = ''
   form.promo_id = null
   customerBookingCount.value = 0
+  autoFilledName.value = null
   selectedLoyaltyVoucherCode.value = null
   selectedLayananNames.value = []
   selectedReferralSources.value = []
@@ -721,6 +733,12 @@ async function continueToFormStepTwo() {
   try {
     const { data } = await checkPhoneBooking(sanitizedPhone)
     customerBookingCount.value = data.bookings_count ?? 0
+
+    const customerName = data.customer_name?.trim()
+    if (customerName && !form.nama.trim()) {
+      form.nama = customerName
+      autoFilledName.value = customerName
+    }
   } catch {
     customerBookingCount.value = 0
   } finally {

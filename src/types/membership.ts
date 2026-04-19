@@ -1,5 +1,5 @@
 export interface BookingHistory {
-  idBooking: string
+  bookingId: string
   tanggal: string
   layanan: string
   status: string

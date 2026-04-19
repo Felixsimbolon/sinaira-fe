@@ -40,7 +40,7 @@ const progressPercent = computed(() => {
 })
 const nextMilestoneInfo = computed(() => membershipData.value?.progressKeMilestoneBerikutnya ?? null)
 const achievedMilestones = computed(() => membershipData.value?.milestoneTercapai ?? [])
-const bookingHistory = computed(() => membershipData.value?.riwayatBookingRingkas ?? [])
+const bookingHistory = computed(() => membershipData.value?.bookingHistory ?? [])
 const milestoneCards = computed(() =>
   MILESTONES.map((milestone) => {
     const achieved = achievedMilestones.value.includes(milestone.booking)
@@ -313,14 +313,13 @@ onMounted(() => {
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
-
             <TableBody>
               <template v-if="bookingHistory.length">
                 <TableRow
                   v-for="booking in bookingHistory"
-                  :key="booking.idBooking"
+                  :key="booking.bookingId"
                 >
-                  <TableCell>{{ booking.idBooking }}</TableCell>
+                  <TableCell>{{ booking.bookingId }}</TableCell>
                   <TableCell>{{ booking.tanggal }}</TableCell>
                   <TableCell>{{ booking.layanan }}</TableCell>
                   <TableCell>
