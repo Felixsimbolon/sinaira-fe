@@ -6,9 +6,6 @@ import PublicNavbar from '@/components/layout/PublicNavbar.vue'
 import { getPublicPromoById } from '@/api/promos'
 import type { Promo } from '@/types/promo'
 import Typography from '@/components/common/Typography.vue'
-import { Badge } from '@/components/ui/badge'
-import PromoStateBadge from '@/components/promo/PromoStateBadge.vue'
-import PromoCtaButton from '@/components/promo/PromoCtaButton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,9 +26,9 @@ onMounted(async () => {
   }
 })
 
-const humanDateFormatter = new Intl.DateTimeFormat('id-ID', {
+const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
-  month: 'long',
+  month: 'short',
   year: 'numeric',
 })
 
@@ -39,58 +36,72 @@ function formatHumanDate(rawDate: string | null) {
   if (!rawDate) return ''
   const parsedDate = new Date(`${rawDate}T00:00:00`)
   if (Number.isNaN(parsedDate.getTime())) return rawDate
-  return humanDateFormatter.format(parsedDate)
+  return shortDateFormatter.format(parsedDate)
 }
 
 const readablePeriod = computed(() => {
-  if (!promo.value?.end_date) return '-'
-
-  const endDate = formatHumanDate(promo.value.end_date)
+  if (!promo.value?.start_date || !promo.value?.end_date) return '-'
   const startDate = formatHumanDate(promo.value.start_date)
-
-  if (!promo.value.start_date) {
-    return `Berlaku hingga ${endDate}`
-  }
-
-  if (promo.value.start_date === promo.value.end_date) {
-    return `Berlaku pada ${endDate}`
-  }
-
-  return `Berlaku ${startDate} sampai ${endDate}`
+  const endDate = formatHumanDate(promo.value.end_date)
+  return `${startDate} – ${endDate}`
 })
 
-const statusBadges = computed(() => {
-  if (!promo.value) return []
+const ctaState = computed(() => {
+  if (!promo.value) {
+    return {
+      label: 'Booking sekarang',
+      disabled: false,
+      action: () => {},
+    }
+  }
 
-  return [
-    {
-      label: promo.value.posting_state === 'published' ? 'Published' : promo.value.posting_state === 'draft' ? 'Draft' : 'Archived',
-      className: promo.value.posting_state === 'published'
-        ? 'border-primary-300 bg-primary-100 text-primary-800'
-        : 'border-sand-300 bg-sand-200 text-grey-600',
+  const isEvent = promo.value.content_type === 'event'
+  const isExpiredEvent = isEvent && promo.value.computed_status === 'expired'
+  const hasExternalLink = Boolean(promo.value.external_link)
+
+  if (isExpiredEvent) {
+    return {
+      label: 'Sudah berakhir',
+      disabled: true,
+      action: () => {},
+    }
+  }
+
+  if (isEvent && hasExternalLink) {
+    return {
+      label: 'Daftar sekarang',
+      disabled: false,
+      action: () => {
+        window.open(promo.value?.external_link as string, '_blank', 'noopener,noreferrer')
+      },
+    }
+  }
+
+  if (promo.value.content_type === 'promo' && !promo.value.external_link) {
+    return {
+      label: 'Booking sekarang',
+      disabled: false,
+      action: () => router.push('/booking'),
+    }
+  }
+
+  return {
+    label: 'Lihat detail',
+    disabled: false,
+    action: () => {
+      if (promo.value?.external_link) {
+        window.open(promo.value.external_link, '_blank', 'noopener,noreferrer')
+      } else {
+        router.push('/booking')
+      }
     },
-    {
-      label: promo.value.computed_status === 'active' ? 'Aktif' : promo.value.computed_status === 'scheduled' ? 'Terjadwal' : 'Kedaluwarsa',
-      className: promo.value.computed_status === 'active'
-        ? 'border-primary-300 bg-primary-100 text-primary-800'
-        : promo.value.computed_status === 'scheduled'
-          ? 'border-sand-300 bg-sand-200 text-grey-700'
-          : 'border-sand-300 bg-sand-200 text-grey-600',
-    },
-    {
-      label: promo.value.availability_status === 'available'
-        ? 'Tersedia'
-        : promo.value.availability_status === 'coming_soon'
-          ? 'Segera Hadir'
-          : 'Tertutup',
-      className: promo.value.availability_status === 'available'
-        ? 'border-primary-300 bg-primary-100 text-primary-800'
-        : promo.value.availability_status === 'coming_soon'
-          ? 'border-sand-300 bg-sand-200 text-grey-700'
-          : 'border-sand-300 bg-sand-200 text-grey-600',
-    },
-  ]
+  }
 })
+
+function handleCtaClick() {
+  if (ctaState.value.disabled) return
+  ctaState.value.action()
+}
 </script>
 
 <template>
@@ -111,62 +122,44 @@ const statusBadges = computed(() => {
         {{ errorMessage }}
       </div>
 
-      <div v-else-if="promo" class="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <section class="overflow-hidden rounded-4xl border border-sand-300 bg-sand-50 shadow-sm">
-          <div class="relative aspect-video bg-linear-to-br from-primary-100 via-sand-50 to-sand-200">
-            <img v-if="promo.image" :src="promo.image" :alt="promo.title" class="h-full w-full object-cover" />
-            <div v-else class="flex h-full items-center justify-center text-sm text-grey-400">Tidak ada gambar</div>
-            <div class="absolute left-4 top-4 flex flex-wrap gap-2">
-              <PromoStateBadge kind="posting" :value="promo.posting_state" />
-              <PromoStateBadge kind="computed" :value="promo.computed_status" />
-              <PromoStateBadge kind="availability" :value="promo.availability_status" />
-            </div>
-          </div>
-
-          <div class="space-y-5 p-6 md:p-8">
-            <div class="space-y-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <Typography variant="c1" color="text-primary-700" class="uppercase tracking-[0.2em]">{{ promo.content_type }}</Typography>
-              </div>
-              <Typography variant="h4" as="h1">{{ promo.title }}</Typography>
-              <Typography variant="b2" color="text-grey-600" class="whitespace-pre-wrap">{{ promo.description }}</Typography>
-            </div>
+      <div v-else-if="promo" class="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-stretch">
+        <section class="overflow-hidden rounded-[12px] bg-sand-200 lg:min-h-135">
+          <img
+            v-if="promo.image"
+            :src="promo.image"
+            :alt="promo.title"
+            class="h-full w-full object-cover"
+          />
+          <div v-else class="flex h-full min-h-70 items-center justify-center bg-linear-to-br from-primary-100 via-sand-100 to-sand-200 text-sm text-grey-500">
+            Tidak ada gambar
           </div>
         </section>
 
-        <aside class="space-y-5 rounded-4xl border border-sand-300 bg-sand-50 p-6 shadow-sm">
-          <div class="space-y-3">
-            <Typography variant="s1">Ringkasan</Typography>
-            <div class="flex flex-wrap gap-2">
-              <Badge
-                v-for="badge in statusBadges"
-                :key="badge.label"
-                variant="outline"
-                class="rounded-full px-3 py-1 text-xs font-semibold"
-                :class="badge.className"
-              >
-                {{ badge.label }}
-              </Badge>
-            </div>
+        <section class="flex flex-col justify-center py-1 lg:py-3">
+          <div class="inline-flex w-fit rounded-full bg-primary-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-800">
+            {{ promo.content_type === 'event' ? 'EVENT' : 'PROMO' }}
           </div>
 
-          <div class="h-px bg-grey-200" />
+          <Typography variant="h3" as="h1" class="mt-4">{{ promo.title }}</Typography>
+          <Typography variant="b2" color="text-grey-600" class="mt-4 whitespace-pre-wrap">{{ promo.description }}</Typography>
 
-          <div class="space-y-3">
-            <div class="flex items-start gap-3 text-sm text-grey-700">
-              <Calendar class="mt-0.5 size-4 shrink-0 text-grey-500" />
-              <p>{{ readablePeriod }}</p>
-            </div>
+          <div class="mt-6 h-px bg-sand-300" />
+
+          <div class="mt-5 flex items-start gap-3 text-sm text-grey-700">
+            <Calendar class="mt-0.5 size-4 shrink-0 text-grey-500" />
+            <p>{{ readablePeriod }}</p>
           </div>
 
-          <PromoCtaButton
-            :cta-enabled="promo.cta_enabled"
-            :cta-label="promo.cta_label"
-            :href="promo.external_link"
-            external
-            class="w-full"
-          />
-        </aside>
+          <button
+            type="button"
+            class="mt-7 inline-flex w-full items-center justify-center rounded-[7px] border px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors"
+            :class="ctaState.disabled ? 'cursor-not-allowed border-sand-300 bg-sand-200 text-grey-500' : 'border-primary-700 bg-primary-800 text-white hover:bg-primary-700'"
+            :disabled="ctaState.disabled"
+            @click="handleCtaClick"
+          >
+            {{ ctaState.label }}
+          </button>
+        </section>
       </div>
     </div>
   </main>

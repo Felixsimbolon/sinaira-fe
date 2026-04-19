@@ -18,31 +18,37 @@ async function fetchPromos() {
   }
 }
 
-onMounted(fetchPromos)
-
 const promoSectionId = 'home-promo-section'
 const heroOpacity = ref(1)
 
-const heroStyle = computed(() => {
-  const image = defaultHeroImage
-  return {
-    backgroundImage: `linear-gradient(180deg, rgba(9, 20, 15, 0.12) 0%, rgba(9, 20, 15, 0.45) 55%, rgba(9, 20, 15, 0.92) 100%), url(${image})`,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center center',
-  }
-})
+const heroStyle = computed(() => ({
+  backgroundImage: `linear-gradient(180deg, rgba(9, 20, 15, 0.12) 0%, rgba(9, 20, 15, 0.45) 55%, rgba(9, 20, 15, 0.92) 100%), url(${defaultHeroImage})`,
+  backgroundSize: 'cover',
+  backgroundPosition: 'center center',
+}))
 
 function scrollToPromoSection() {
   document.getElementById(promoSectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function updateHeroOpacity() {
-  const nextOpacity = Math.max(0, 1 - window.scrollY / 300)
-  heroOpacity.value = Number(nextOpacity.toFixed(3))
+  const start = 100
+  const end = 500
+  const scrollY = window.scrollY
+
+  if (scrollY < start) {
+    heroOpacity.value = 1
+    return
+  }
+  if (scrollY > end) {
+    heroOpacity.value = 0
+    return
+  }
+  heroOpacity.value = Number((1 - (scrollY - start) / (end - start)).toFixed(3))
 }
 
 onMounted(() => {
-  updateHeroOpacity()
+  fetchPromos()
   window.addEventListener('scroll', updateHeroOpacity, { passive: true })
 })
 
@@ -52,16 +58,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="min-h-screen bg-sand-100 pt-20 text-grey-900">
+  <main class="min-h-screen bg-sand-100 text-grey-900">
     <PublicNavbar />
 
-    <section class="relative min-h-screen overflow-hidden bg-grey-900 text-white">
+    <section class="relative min-h-screen overflow-hidden bg-sand-100 text-white">
+      <!-- Hanya foto yang fade -->
       <div class="absolute inset-0" :style="{ opacity: heroOpacity }">
         <div class="absolute inset-0" :style="heroStyle" />
-        <div class="absolute inset-0 bg-linear-to-b from-black/30 via-black/55 to-black/80" />
       </div>
 
-      <div class="relative mx-auto flex min-h-[92vh] w-full max-w-7xl flex-col items-center justify-center px-4 pt-28 pb-24 text-center sm:px-6 lg:px-8" :style="{ opacity: heroOpacity }">
+      <!-- Konten tidak ikut fade -->
+      <div class="relative mx-auto flex min-h-[92vh] w-full max-w-7xl flex-col items-center justify-center px-4 pt-28 pb-24 text-center sm:px-6 lg:px-8">
         <p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70">Home spa</p>
 
         <div class="mt-6 space-y-1">
@@ -89,8 +96,8 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 text-white/75 transition-opacity hover:text-white"
-          @click="scrollToPromoSection"
           aria-label="Scroll ke bagian promo"
+          @click="scrollToPromoSection"
         >
           <span class="text-[10px] font-semibold uppercase tracking-[0.3em]">SCROLL</span>
           <span class="h-10 w-px bg-white/45" />
