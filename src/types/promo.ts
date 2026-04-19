@@ -26,10 +26,10 @@ export interface Promo {
   availability_status: PromoAvailabilityStatus
   // Condition fields
   min_total_price?: number | null
-  applicable_service_ids?: number[]
+  applicable_service_ids?: string[]
   // Benefit fields
   benefit_type?: 'free_service' | 'discount_nominal' | 'discount_percent' | null
-  benefit_free_service_id?: number | null
+  benefit_free_service_id?: string | null
   benefit_discount_amount?: number | null
   benefit_discount_percent?: number | null
   // Visibility
@@ -51,10 +51,10 @@ export interface PromoCreatePayload {
   cta_text?: string | null
   // Condition fields (for promos)
   min_total_price?: number | null
-  applicable_service_ids?: number[]
+  applicable_service_ids?: string[]
   // Benefit fields (for promos)
   benefit_type?: 'free_service' | 'discount_nominal' | 'discount_percent' | null
-  benefit_free_service_id?: number | null
+  benefit_free_service_id?: string | null
   benefit_discount_amount?: number | null
   benefit_discount_percent?: number | null
   // Visibility

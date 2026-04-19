@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import Typography from '@/components/common/Typography.vue'
+import { getLayananList } from '@/api/layanan'
 import type { Promo, PromoContentType, PromoCreatePayload, PromoPostingState } from '@/types/promo'
 import type { Layanan } from '@/types/layanan'
 
@@ -91,11 +92,8 @@ watch(
 onMounted(async () => {
   try {
     isLoadingLayanan.value = true
-    const response = await fetch('/api/layanan/?is_active=true')
-    if (response.ok) {
-      const { data } = await response.json()
-      layananOptions.value = Array.isArray(data) ? data : []
-    }
+    const { data } = await getLayananList({ is_active: true })
+    layananOptions.value = data
   } catch {
     layananOptions.value = []
   } finally {
@@ -179,9 +177,9 @@ function buildPayload(): PromoCreatePayload {
   if (isPromo.value) {
     // Include promo-specific fields
     payload.min_total_price = form.min_total_price ? Number(form.min_total_price) : null
-    payload.applicable_service_ids = form.applicable_service_ids.map((id) => Number(id))
+    payload.applicable_service_ids = form.applicable_service_ids
     payload.benefit_type = form.benefit_type
-    payload.benefit_free_service_id = form.benefit_free_service_id ? Number(form.benefit_free_service_id) : null
+    payload.benefit_free_service_id = form.benefit_free_service_id
     payload.benefit_discount_amount = form.benefit_discount_amount ? Number(form.benefit_discount_amount) : null
     payload.benefit_discount_percent = form.benefit_discount_percent ? Number(form.benefit_discount_percent) : null
     payload.show_in_booking = form.show_in_booking

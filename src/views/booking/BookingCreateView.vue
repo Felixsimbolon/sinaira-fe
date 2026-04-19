@@ -3,10 +3,12 @@ import { computed, reactive, ref, onMounted, watch } from 'vue'
 import { ClipboardList, MessageCircle } from 'lucide-vue-next'
 import { checkPhoneBooking, createBooking } from '@/api/booking'
 import { getLayananList } from '@/api/layanan'
+import { getBookingPromos } from '@/api/promos'
 import PublicNavbar from '@/components/layout/PublicNavbar.vue'
 import Typography from '@/components/common/Typography.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import apiClient from '@/api/client'
 import {
   buildConfirmationWhatsappMessage,
   buildInitialBookingWhatsappMessage,
@@ -32,8 +34,8 @@ const successSummary = ref<{
   voucherCode?: string
 } | null>(null)
 const redirectingToWhatsapp = ref(false)
-const hasAvailableVoucher = ref(false)
-const availableVoucherLabel = ref('LOYALTY-10')
+const customerBookingCount = ref(0)
+const selectedLoyaltyVoucherCode = ref<string | null>(null)
 const layananOptions = ref<Layanan[]>([])
 const selectedLayananNames = ref<string[]>([])
 const expandedServiceCategory = ref('')
@@ -82,6 +84,11 @@ const TREATMENT_TIME_SLOTS = [
   '19:00',
 ]
 const REFERRAL_OPTIONS = ['Instagram', 'Teman', 'Keluarga', 'Lainnya'] as const
+const LOYALTY_VOUCHER_RULES = [
+  { minVisits: 10, code: 'LOYALTY-10', label: 'Voucher Loyalitas 10x Kunjungan' },
+  { minVisits: 7, code: 'LOYALTY-7', label: 'Voucher Loyalitas 7x Kunjungan' },
+  { minVisits: 4, code: 'LOYALTY-4', label: 'Voucher Loyalitas 4x Kunjungan' },
+] as const
 const bookingMethodBackgroundImage =
   'https://img.freepik.com/foto-gratis/wanita-muda-yang-sedang-dipijat-wajah-bersantai-di-salon-spa_176420-7546.jpg?semt=ais_hybrid&w=740&q=80'
 
@@ -164,6 +171,10 @@ const formattedSelectedTotalPrice = computed(() => {
     currency: 'IDR',
     maximumFractionDigits: 0,
   }).format(selectedLayananTotalPrice.value)
+})
+
+const availableLoyaltyVouchers = computed(() => {
+  return LOYALTY_VOUCHER_RULES.filter((rule) => customerBookingCount.value >= rule.minVisits)
 })
 
 interface PromoBooking {
@@ -309,15 +320,15 @@ onMounted(async () => {
   // Fetch promos for booking
   try {
     isLoadingPromos.value = true
-    const response = await fetch('/api/promos/booking-promos/')
-    if (response.ok) {
-      const { data: promos } = await response.json()
-      bookingPromos.value = Array.isArray(promos) ? promos : []
-    }
-  } catch {
+    const { data } = await getBookingPromos()
+    bookingPromos.value = Array.isArray(data) ? (data as PromoBooking[]) : []
+  } catch (e) {
+    console.error('promo fetch error:', e)
     bookingPromos.value = []
   } finally {
     isLoadingPromos.value = false
+    console.log('bookingPromos count:', bookingPromos.value.length)
+    console.log('bookingPromos data:', JSON.stringify(bookingPromos.value))
   }
 })
 
@@ -359,6 +370,8 @@ function resetBookingFormState() {
   form.notes = ''
   form.voucher_code = ''
   form.promo_id = null
+  customerBookingCount.value = 0
+  selectedLoyaltyVoucherCode.value = null
   selectedLayananNames.value = []
   selectedReferralSources.value = []
   referralOtherText.value = ''
@@ -367,7 +380,6 @@ function resetBookingFormState() {
   successSummary.value = null
   redirectingToWhatsapp.value = false
   errorMessage.value = ''
-  hasAvailableVoucher.value = false
   resetPromoSelection()
 }
 
@@ -383,6 +395,8 @@ function startWebsiteBooking() {
   resetBookingFormState()
   currentStep.value = 1
   currentMode.value = 'form'
+  console.log('calling fetchBookingPromos')
+  fetchBookingPromos()
 }
 
 function normalizeTimeValue(value: string): string | null {
@@ -479,13 +493,37 @@ function selectTimeSlot(slot: string) {
 }
 
 function togglePromoSelection(promoId: number) {
-  selectedPromoId.value = selectedPromoId.value === promoId ? null : promoId
+  if (selectedPromoId.value === promoId) {
+    selectedPromoId.value = null
+    form.promo_id = null
+    return
+  }
+
+  selectedPromoId.value = promoId
+  selectedLoyaltyVoucherCode.value = null
+  form.voucher_code = ''
 }
 
 function resetPromoSelection() {
   selectedPromoId.value = null
 }
 
+async function fetchBookingPromos() {
+  try {
+    isLoadingPromos.value = true
+    const { data } = await apiClient.get('/api/promos/booking-promos/')
+    console.log('promo data:', data)
+    bookingPromos.value =
+      (Array.isArray(data) && data) ||
+      (Array.isArray(data?.results) && data.results) ||
+      []
+  } catch (e) {
+    console.error('fetchBookingPromos error:', e)
+    bookingPromos.value = []
+  } finally {
+    isLoadingPromos.value = false
+  }
+}
 function getPromoDisabledReason(promo: PromoBooking): string | null {
   const today = new Date()
   const startDate = promo.start_date ? new Date(promo.start_date) : null
@@ -677,21 +715,31 @@ async function continueToFormStepTwo() {
 
   form.no_hp = sanitizedPhone
   isCheckingPhone.value = true
+  selectedLoyaltyVoucherCode.value = null
+  form.voucher_code = ''
 
   try {
     const { data } = await checkPhoneBooking(sanitizedPhone)
-    hasAvailableVoucher.value = data.has_bookings
-    if (!data.has_bookings) {
-      form.voucher_code = ''
-    }
-    currentStep.value = 2
+    customerBookingCount.value = data.bookings_count ?? 0
   } catch {
-    hasAvailableVoucher.value = false
-    form.voucher_code = ''
-    currentStep.value = 2
+    customerBookingCount.value = 0
   } finally {
+    currentStep.value = 2
     isCheckingPhone.value = false
   }
+}
+
+function toggleLoyaltyVoucher(code: string) {
+  if (selectedLoyaltyVoucherCode.value === code) {
+    selectedLoyaltyVoucherCode.value = null
+    form.voucher_code = ''
+    return
+  }
+
+  selectedLoyaltyVoucherCode.value = code
+  selectedPromoId.value = null
+  form.promo_id = null
+  form.voucher_code = code
 }
 
 function generateConfirmationMessage() {
@@ -1105,52 +1153,81 @@ async function submitBooking() {
             </div>
 
             <div class="mt-4 grid gap-2">
-              <label :class="labelClass">Voucher</label>
-              <Input
-                v-model="form.voucher_code"
-                :class="inputClass"
-                :disabled="!hasAvailableVoucher"
-                :placeholder="hasAvailableVoucher ? availableVoucherLabel : 'Belum tersedia'"
-              />
-            </div>
+              <label :class="labelClass">Voucher / Promo Tersedia</label>
+              <p class="text-xs text-grey-500">
+                Total kunjungan customer: {{ customerBookingCount }}x
+              </p>
 
-            <div v-if="bookingPromos.length" class="mt-5 space-y-2 border-t border-sand-300 pt-4">
-              <label :class="labelClass">Promo & Diskon</label>
-              <div class="space-y-2">
+              <div v-if="availableLoyaltyVouchers.length" class="grid gap-2">
                 <button
-                  v-for="promo in bookingPromos"
-                  :key="promo.id"
+                  v-for="voucher in availableLoyaltyVouchers"
+                  :key="voucher.code"
                   type="button"
-                  :disabled="!isPromoEligible(promo)"
-                  class="relative w-full rounded-[9px] border p-3 text-left transition-colors"
-                  :class="{
-                    'border-primary-400 bg-primary-50': selectedPromoId === promo.id,
-                    'border-sand-300 bg-sand-50 hover:border-primary-200 cursor-pointer': selectedPromoId !== promo.id && isPromoEligible(promo),
-                    'border-sand-300 bg-sand-200 cursor-not-allowed opacity-50': !isPromoEligible(promo),
-                  }"
-                  @click="togglePromoSelection(promo.id)"
+                  class="w-full rounded-[9px] border p-3 text-left transition-colors"
+                  :class="selectedLoyaltyVoucherCode === voucher.code ? 'border-primary-400 bg-primary-50' : 'border-sand-300 bg-sand-50 hover:border-primary-200'"
+                  @click="toggleLoyaltyVoucher(voucher.code)"
                 >
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex-1">
-                      <p class="text-[13px] font-medium text-grey-800">{{ promo.title }}</p>
-                      <p class="mt-0.5 text-[11px] text-grey-500">{{ promo.description }}</p>
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <p class="text-[13px] font-medium text-grey-800">{{ voucher.label }}</p>
+                      <p class="mt-0.5 text-[11px] text-grey-500">Kode: {{ voucher.code }}</p>
                     </div>
-                    <div class="text-right">
-                      <span
-                        class="mt-1 inline-flex size-5 items-center justify-center rounded-full border"
-                        :class="selectedPromoId === promo.id ? 'border-primary-700 bg-primary-700 text-white' : 'border-sand-300 bg-sand-50 text-transparent'"
-                      >
-                        ✓
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- Disabled hint -->
-                  <div v-if="!isPromoEligible(promo)" class="mt-2 border-t border-sand-300 pt-2 text-[10px] text-grey-500">
-                    {{ getPromoDisabledReason(promo) }}
+                    <span
+                      class="inline-flex size-5 items-center justify-center rounded-full border"
+                      :class="selectedLoyaltyVoucherCode === voucher.code ? 'border-primary-700 bg-primary-700 text-white' : 'border-sand-300 bg-sand-50 text-transparent'"
+                    >
+                      ✓
+                    </span>
                   </div>
                 </button>
               </div>
+
+              <p v-else class="text-xs text-grey-500">
+                Voucher loyalty tersedia mulai kunjungan ke-4.
+              </p>
+
+              <div v-if="bookingPromos.length" class="mt-2 space-y-2 border-t border-sand-300 pt-3">
+                <p class="text-xs font-semibold uppercase tracking-[0.15em] text-grey-500">Promo Aktif</p>
+                <div class="space-y-2">
+                  <button
+                    v-for="promo in bookingPromos"
+                    :key="promo.id"
+                    type="button"
+                    :disabled="!isPromoEligible(promo)"
+                    class="relative w-full rounded-[9px] border p-3 text-left transition-colors"
+                    :class="{
+                      'border-primary-400 bg-primary-50': selectedPromoId === promo.id,
+                      'border-sand-300 bg-sand-50 hover:border-primary-200 cursor-pointer': selectedPromoId !== promo.id && isPromoEligible(promo),
+                      'border-sand-300 bg-sand-200 cursor-not-allowed opacity-50': !isPromoEligible(promo),
+                    }"
+                    @click="togglePromoSelection(promo.id)"
+                  >
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="flex-1">
+                        <p class="text-[13px] font-medium text-grey-800">{{ promo.title }}</p>
+                        <p class="mt-0.5 text-[11px] text-grey-500">{{ promo.description }}</p>
+                      </div>
+                      <div class="text-right">
+                        <span
+                          class="mt-1 inline-flex size-5 items-center justify-center rounded-full border"
+                          :class="selectedPromoId === promo.id ? 'border-primary-700 bg-primary-700 text-white' : 'border-sand-300 bg-sand-50 text-transparent'"
+                        >
+                          ✓
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Disabled hint -->
+                    <div v-if="!isPromoEligible(promo)" class="mt-2 border-t border-sand-300 pt-2 text-[10px] text-grey-500">
+                      {{ getPromoDisabledReason(promo) }}
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <p v-if="!availableLoyaltyVouchers.length && !bookingPromos.length" class="text-xs text-grey-500">
+                Belum ada voucher yang bisa dipilih saat ini.
+              </p>
             </div>
 
             <div class="mt-5 sticky bottom-0 rounded-[7px] border border-sand-300 bg-sand-50 px-4 py-3">

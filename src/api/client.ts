@@ -27,13 +27,15 @@ const apiClient = axios.create({
 
 function isPublicEndpoint(url: string, method: string) {
   const normalizedMethod = method.toLowerCase()
+  const normalizedUrl = (url.split('?')[0] ?? '').trim()
 
-  if (url === '/api/auth/login/' && normalizedMethod === 'post') return true
-  if (url === '/api/auth/token/refresh/' && normalizedMethod === 'post') return true
+  if (normalizedUrl === '/api/auth/login/' && normalizedMethod === 'post') return true
+  if (normalizedUrl === '/api/auth/token/refresh/' && normalizedMethod === 'post') return true
 
-  if (url === '/api/reviews/context/' && normalizedMethod === 'get') return true
-  if (url === '/api/reviews/' && normalizedMethod === 'post') return true
-  if (url === '/api/membership/check' && normalizedMethod === 'get') return true
+  if (normalizedUrl === '/api/reviews/context/' && normalizedMethod === 'get') return true
+  if (normalizedUrl === '/api/reviews/' && normalizedMethod === 'post') return true
+  if (normalizedUrl === '/api/membership/check' && normalizedMethod === 'get') return true
+  if (normalizedUrl.startsWith('/api/promos') && normalizedMethod === 'get') return true
 
   return false
 }
@@ -47,6 +49,7 @@ apiClient.interceptors.request.use((config) => {
     if (config.headers?.Authorization) {
       delete config.headers.Authorization
     }
+    return config
   }
   const requestUrl = `${config.baseURL ?? ''}${config.url ?? ''}`
   const isPublicBookingEndpoint = /\/api\/bookings(\/|\?|$)/i.test(requestUrl)
