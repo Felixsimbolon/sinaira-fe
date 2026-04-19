@@ -86,9 +86,9 @@ const TREATMENT_TIME_SLOTS = [
 ]
 const REFERRAL_OPTIONS = ['Instagram', 'Teman', 'Keluarga', 'Lainnya'] as const
 const LOYALTY_VOUCHER_RULES = [
-  { minVisits: 10, code: 'LOYALTY-10', label: 'Voucher Loyalitas 10x Kunjungan' },
-  { minVisits: 7, code: 'LOYALTY-7', label: 'Voucher Loyalitas 7x Kunjungan' },
-  { minVisits: 4, code: 'LOYALTY-4', label: 'Voucher Loyalitas 4x Kunjungan' },
+  { minVisits: 10, code: 'LOYALTY-10' },
+  { minVisits: 7, code: 'LOYALTY-7' },
+  { minVisits: 4, code: 'LOYALTY-4' },
 ] as const
 const bookingMethodBackgroundImage =
   'https://img.freepik.com/foto-gratis/wanita-muda-yang-sedang-dipijat-wajah-bersantai-di-salon-spa_176420-7546.jpg?semt=ais_hybrid&w=740&q=80'
@@ -175,7 +175,7 @@ const formattedSelectedTotalPrice = computed(() => {
 })
 
 const availableLoyaltyVouchers = computed(() => {
-  return LOYALTY_VOUCHER_RULES.filter((rule) => customerBookingCount.value >= rule.minVisits)
+  return LOYALTY_VOUCHER_RULES.filter((rule) => customerBookingCount.value === rule.minVisits)
 })
 
 interface PromoBooking {
@@ -281,8 +281,28 @@ const appliedPromoDiscount = computed(() => {
   return 0
 })
 
+const cheapestSelectedServicePrice = computed(() => {
+  if (!selectedLayananNames.value.length) return 0
+
+  const selectedPrices = selectedLayananNames.value
+    .map((selectedName) => layananOptions.value.find((item) => item.nama === selectedName)?.harga ?? 0)
+    .filter((price) => price > 0)
+
+  if (!selectedPrices.length) return 0
+  return Math.min(...selectedPrices)
+})
+
+const appliedLoyaltyDiscount = computed(() => {
+  if (!selectedLoyaltyVoucherCode.value) return 0
+  return cheapestSelectedServicePrice.value
+})
+
+const appliedTotalDiscount = computed(() => {
+  return appliedPromoDiscount.value + appliedLoyaltyDiscount.value
+})
+
 const finalTotalPrice = computed(() => {
-  return Math.max(0, selectedLayananTotalPrice.value - appliedPromoDiscount.value)
+  return Math.max(0, selectedLayananTotalPrice.value - appliedTotalDiscount.value)
 })
 
 const formattedFinalPrice = computed(() => {
@@ -298,7 +318,7 @@ const formattedPromoDiscount = computed(() => {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: 0,
-  }).format(appliedPromoDiscount.value)
+  }).format(appliedTotalDiscount.value)
 })
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-[0.2em] text-grey-500'
@@ -732,7 +752,7 @@ async function continueToFormStepTwo() {
 
   try {
     const { data } = await checkPhoneBooking(sanitizedPhone)
-    customerBookingCount.value = data.bookings_count ?? 0
+    customerBookingCount.value = data.completed_bookings_count ?? 0
 
     const customerName = data.customer_name?.trim()
     if (customerName && !form.nama.trim()) {
@@ -1187,8 +1207,8 @@ async function submitBooking() {
                 >
                   <div class="flex items-center justify-between gap-3">
                     <div>
-                      <p class="text-[13px] font-medium text-grey-800">{{ voucher.label }}</p>
-                      <p class="mt-0.5 text-[11px] text-grey-500">Kode: {{ voucher.code }}</p>
+                      <p class="text-[13px] font-medium text-grey-800">Gratis layanan termurah kamu</p>
+                      <p class="mt-0.5 text-[11px] text-grey-500">Eligible mulai kunjungan ke-{{ voucher.minVisits }}</p>
                     </div>
                     <span
                       class="inline-flex size-5 items-center justify-center rounded-full border"
@@ -1250,13 +1270,16 @@ async function submitBooking() {
 
             <div class="mt-5 sticky bottom-0 rounded-[7px] border border-sand-300 bg-sand-50 px-4 py-3">
               <div class="space-y-2">
-                <div v-if="selectedPromoId && appliedPromoDiscount > 0" class="flex items-center justify-between text-sm">
+                <div v-if="appliedTotalDiscount > 0" class="flex items-center justify-between text-sm">
                   <span class="text-grey-600">Harga layanan:</span>
                   <span class="text-grey-700">{{ formattedSelectedTotalPrice }}</span>
                 </div>
-                <div v-if="selectedPromoId && appliedPromoDiscount > 0" class="flex items-center justify-between border-t border-sand-300 pt-2 text-sm font-medium">
+                <div v-if="appliedTotalDiscount > 0" class="flex items-center justify-between border-t border-sand-300 pt-2 text-sm font-medium">
                   <span class="text-green-600">Diskon:</span>
                   <span class="text-green-600">-{{ formattedPromoDiscount }}</span>
+                </div>
+                <div v-if="selectedLoyaltyVoucherCode && appliedLoyaltyDiscount > 0" class="text-[11px] text-grey-500">
+                  Loyalty: Gratis layanan termurah kamu
                 </div>
               </div>
               <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
