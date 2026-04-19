@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,10 +18,13 @@ import { getMembershipStatus } from '@/api/membership'
 import { extractApiErrorMessage } from '@/lib/apiError'
 import type { MembershipStatusResponse } from '@/types/membership'
 
+const route = useRoute()
+const router = useRouter()
+
 const MILESTONES = [
-  { booking: 4,  },
-  { booking: 7,  },
-  { booking: 10,},
+  { booking: 4, reward: '' },
+  { booking: 7, reward: '' },
+  { booking: 10, reward: '' },
 ] as const
 
 const phoneNumber = ref<string>('')
@@ -28,6 +32,7 @@ const loading = ref<boolean>(false)
 const errorMessage = ref<string | null>(null)
 const membershipData = ref<MembershipStatusResponse | null>(null)
 
+const isAdminDetailRoute = computed(() => route.name === 'admin-membership-detail')
 const totalBookingCompleted = computed(() => membershipData.value?.totalBookingCompleted ?? 0)
 const progressPercent = computed(() => {
   const percentage = (totalBookingCompleted.value / 10) * 100
@@ -89,11 +94,44 @@ function getStatusLabel(status: string) {
   if (status === 'COMPLETED') return 'Selesai'
   return status
 }
+
+function handleBack() {
+  if (window.history.length > 1) {
+    router.back()
+    return
+  }
+
+  router.push('/admin/membership')
+}
+
+onMounted(() => {
+  const phoneNumberParam = route.params.phoneNumber
+  if (typeof phoneNumberParam === 'string' && phoneNumberParam) {
+    phoneNumber.value = phoneNumberParam
+    handleCheck()
+  }
+})
 </script>
 
 <template>
   <div class="py-16 px-4">
-    <div class="max-w-xl mx-auto">
+    <div
+      v-if="isAdminDetailRoute"
+      class="max-w-4xl mx-auto"
+    >
+      <Button
+        type="button"
+        variant="outline"
+        @click="handleBack"
+      >
+        Kembali
+      </Button>
+    </div>
+
+    <div
+      v-if="!isAdminDetailRoute"
+      class="max-w-xl mx-auto"
+    >
       <div class="flex flex-col items-center text-center">
         <Badge variant="secondary" class="mb-4">
           Loyalty Program
@@ -203,11 +241,11 @@ function getStatusLabel(status: string) {
             </div>
           </div>
 
-          <div class="mt-4 flex items-center justify-between">
+          <div class="mt-2 space-y-1">
             <Typography variant="b3" color="text-grey-600">
               {{ totalBookingCompleted }} / 10 booking
             </Typography>
-            <div class="flex gap-4">
+            <div class="relative h-5">
               <Typography
                 v-for="milestone in MILESTONES"
                 :key="`${milestone.booking}-label`"

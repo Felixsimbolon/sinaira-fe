@@ -15,4 +15,19 @@ export interface MembershipStatusResponse {
     remaining: number
   } | null
   riwayatBookingRingkas: BookingHistory[]
+  bookingHistory?: BookingHistory[]
+}
+
+export interface MembershipAdminSummaryItem {
+  idCustomer: string
+  namaCustomer: string
+  nomorTelepon: string
+  totalBooking: number
+  totalPembayaran: number
+  layananTerbanyak: string
+}
+
+export interface MembershipAdminSummaryResponse {
+  count: number
+  results: MembershipAdminSummaryItem[]
 }
