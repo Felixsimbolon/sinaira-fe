@@ -194,6 +194,12 @@ const router = createRouter({
           meta: { disallowTherapist: true },
         },
         {
+          path: 'layanan/:id',
+          name: 'admin-layanan-detail',
+          component: () => import('../views/admin/LayananDetailView.vue'),
+          meta: { disallowTherapist: true },
+        },
+        {
           path: 'layanan/:id/edit',
           name: 'admin-layanan-edit',
           component: () => import('../views/admin/LayananEditView.vue'),
@@ -245,6 +251,12 @@ const router = createRouter({
           path: 'supply-assignments',
           name: 'admin-supply-assignments',
           component: () => import('../views/admin/SupplyAssignmentListView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
+        },
+        {
+          path: 'supply-tracker',
+          name: 'admin-supply-tracker',
+          component: () => import('../views/admin/SupplyTrackerView.vue'),
           meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
         },
       ],

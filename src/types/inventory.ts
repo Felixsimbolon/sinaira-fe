@@ -25,3 +25,12 @@ export interface InventoryDuplicateError {
   code?: 'duplicate_inventory'
   existing_item?: InventoryItem
 }
+
+export interface InventoryAssignmentInactiveThresholdResponse {
+  item_id: number
+  assignment_inactive_after_days: number
+}
+
+export interface InventoryAssignmentInactiveThresholdPayload {
+  assignment_inactive_after_days: number
+}
