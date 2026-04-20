@@ -167,8 +167,14 @@ const router = createRouter({
         {
           path: 'membership',
           name: 'admin-membership',
+          component: () => import('../views/admin/MembershipDashboardView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
+        },
+        {
+          path: 'membership/:phoneNumber',
+          name: 'admin-membership-detail',
           component: () => import('@/views/membership/MembershipCheckView.vue'),
-          meta: { disallowTherapist: true },
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
         },
         {
           path: 'performance-summary',

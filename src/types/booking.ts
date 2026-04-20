@@ -50,12 +50,15 @@ export interface BookingCreatePayload {
   tahu_dari?: string
   notes?: string
   voucher_code?: string
+  promo_id?: number | null
 }
 
 export interface PhoneBookingCheck {
   no_hp: string
   has_bookings: boolean
   bookings_count: number
+  customer_name?: string | null
+  completed_bookings_count: number
 }
 
 export interface TherapistInfo {
