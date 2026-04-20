@@ -74,6 +74,10 @@ function formatRupiah(value: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value)
 }
 
+function openDetail(layananId: string) {
+  router.push(`/admin/layanan/${layananId}`)
+}
+
 async function handleDelete(layanan: Layanan) {
   const confirmed = window.confirm(`Yakin ingin menghapus "${layanan.nama}"?`)
   if (!confirmed) return
@@ -154,7 +158,8 @@ async function handleDelete(layanan: Layanan) {
           <tr
             v-for="l in paginatedLayanan"
             :key="l.id"
-            class="hover:bg-grey-50 transition-colors"
+            class="cursor-pointer hover:bg-grey-50 transition-colors"
+            @click="openDetail(l.id)"
           >
             <td class="px-4 py-3">
               <span class="inline-flex items-center rounded-full bg-primary-200 text-primary-700 text-xs px-2.5 py-0.5 font-medium">
@@ -176,13 +181,19 @@ async function handleDelete(layanan: Layanan) {
               <div class="flex items-center justify-center gap-1">
                 <button
                   class="inline-flex h-8 w-8 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-200 hover:text-primary-700"
-                  @click="router.push(`/admin/layanan/${l.id}/edit`)"
+                  @click.stop="openDetail(l.id)"
+                >
+                  <Eye class="size-4" />
+                </button>
+                <button
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-200 hover:text-primary-700"
+                  @click.stop="router.push(`/admin/layanan/${l.id}/edit`)"
                 >
                   <Pencil class="size-4" />
                 </button>
                 <button
                   class="inline-flex h-8 w-8 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-red-100 hover:text-red-600"
-                  @click="handleDelete(l)"
+                  @click.stop="handleDelete(l)"
                 >
                   <Trash2 class="size-4" />
                 </button>

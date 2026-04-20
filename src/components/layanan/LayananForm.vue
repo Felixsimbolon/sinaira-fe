@@ -65,12 +65,12 @@ const isKategoriLoading = ref(false)
 const kategoriError = ref('')
 
 // ── Kebutuhan Bahan ───────────────────────────────────────────────
-const kebutuhanBahan = ref<Array<{ item_id: string | number, jumlah_per_use: string | number }>>([])
+const kebutuhanBahan = ref<Array<{ item_id: string, jumlah_per_use: string | number }>>([])
 const inventoryItems = ref<InventoryItem[]>([])
 const kebutuhanBahanTouched = ref(false)
 
 const usedItemIds = computed(() => {
-  return new Set(kebutuhanBahan.value.map(b => b.item_id).filter(id => id !== ''))
+  return new Set(kebutuhanBahan.value.map((b) => String(b.item_id)).filter((id) => id !== ''))
 })
 
 function addBahan() {
@@ -139,7 +139,7 @@ watch(
     }
     if (val.kebutuhan_bahan) {
       kebutuhanBahan.value = val.kebutuhan_bahan.map(kb => ({
-        item_id: kb.item_id,
+        item_id: String(kb.item_id),
         jumlah_per_use: kb.jumlah_per_use,
       }))
     }
