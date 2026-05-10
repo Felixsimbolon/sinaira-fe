@@ -26,6 +26,7 @@ import {
   ClipboardList,
   Star,
   BarChart3,
+  ChartNoAxesColumn,
   LogOut,
   Sparkles,
   Target,
@@ -61,7 +62,7 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
       { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', allowedRoles: ['SUPERVISOR'] },
       { title: 'Request Alat Saya', icon: PackageSearch, to: '/admin/my-supply-requests', therapistOnly: true },
       {
-        title: 'Supply Assignment',
+        title: 'Riwayat Assignment',
         icon: PackageSearch,
         to: '/admin/supply-assignments',
         allowedRoles: ['OWNER', 'SUPERVISOR'],
@@ -93,6 +94,12 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
     label: 'ANALITIK',
     items: [
       { title: 'Performance Summary', icon: BarChart3, to: '/admin/performance-summary' },
+      {
+        title: 'Supply Usage Tracker',
+        icon: ChartNoAxesColumn,
+        to: '/admin/supply-tracker',
+        allowedRoles: ['OWNER', 'SUPERVISOR'],
+      },
       { title: 'Laporan', icon: BarChart3, to: '/admin/reports', disabled: true },
     ],
   },
