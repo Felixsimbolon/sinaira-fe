@@ -65,8 +65,14 @@ const router = createRouter({
         {
           path: '',
           name: 'admin-dashboard',
-          component: () => import('../views/admin/DashboardView.vue'),
+          component: () => import('../views/admin/ExecKpiDashboardView.vue'),
           meta: { disallowTherapist: true },
+        },
+        {
+          path: 'exec-kpi',
+          name: 'admin-exec-kpi',
+          component: () => import('../views/admin/ExecKpiDashboardView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
         },
         {
           path: 'accounts',
@@ -180,6 +186,12 @@ const router = createRouter({
           path: 'performance-summary',
           name: 'admin-performance-summary',
           component: () => import('../views/admin/TherapistPerformanceSummaryView.vue'),
+        },
+        {
+          path: 'loyalty',
+          name: 'admin-loyalty',
+          component: () => import('../views/admin/LoyaltyDashboardView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
         },
         {
           path: 'layanan',
