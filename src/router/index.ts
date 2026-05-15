@@ -182,6 +182,12 @@ const router = createRouter({
           component: () => import('../views/admin/TherapistPerformanceSummaryView.vue'),
         },
         {
+          path: 'loyalty',
+          name: 'admin-loyalty',
+          component: () => import('../views/admin/LoyaltyDashboardView.vue'),
+          meta: { allowedRoles: ['OWNER', 'SUPERVISOR'] },
+        },
+        {
           path: 'layanan',
           name: 'admin-layanan',
           component: () => import('../views/admin/LayananListView.vue'),

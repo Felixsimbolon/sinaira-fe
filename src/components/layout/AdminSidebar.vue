@@ -53,11 +53,6 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
       { title: 'Terapis', icon: UserCog, to: '/admin/therapists' },
       { title: 'Booking', icon: Calendar, to: '/admin/bookings' },
       { title: 'Layanan', icon: Sparkles, to: '/admin/layanan' },
-<<<<<<< HEAD
-      { title: 'Inventori', icon: Package, to: '/admin/inventory', disabled: true },
-      { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', allowedRoles: ['SUPERVISOR'] },
-      { title: 'Request Alat Saya', icon: PackageSearch, to: '/admin/my-supply-requests', therapistOnly: true },
-=======
       { title: 'Inventori', icon: Package, to: '/admin/inventory', allowedRoles: ['OWNER', 'SUPERVISOR', 'ADMIN'] },
       { title: 'Permintaan Alat', icon: PackageSearch, to: '/admin/supply-requests', allowedRoles: ['SUPERVISOR'] },
       { title: 'Request Alat Saya', icon: PackageSearch, to: '/admin/my-supply-requests', therapistOnly: true },
@@ -67,7 +62,6 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
         to: '/admin/supply-assignments',
         allowedRoles: ['OWNER', 'SUPERVISOR'],
       },
->>>>>>> 1d715ad011669b3b6ae3d0227043e58d5bd85930
     ],
   },
   {
@@ -94,6 +88,12 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
     label: 'ANALITIK',
     items: [
       { title: 'Performance Summary', icon: BarChart3, to: '/admin/performance-summary' },
+      {
+        title: 'Loyalty Dashboard',
+        icon: ChartNoAxesColumn,
+        to: '/admin/loyalty',
+        allowedRoles: ['OWNER', 'SUPERVISOR'],
+      },
       {
         title: 'Supply Usage Tracker',
         icon: ChartNoAxesColumn,
@@ -138,10 +138,7 @@ const filteredSidebarMenu = computed(() => {
       '/admin/inventory',
       '/admin/my-supply-requests',
       '/admin/supply-requests/create',
-<<<<<<< HEAD
-=======
       '/admin/supply-requests',
->>>>>>> 1d715ad011669b3b6ae3d0227043e58d5bd85930
     ])
 
     return sidebarMenu
