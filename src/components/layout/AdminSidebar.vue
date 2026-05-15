@@ -89,6 +89,12 @@ const sidebarMenu: { label: string; items: SidebarItem[] }[] = [
     items: [
       { title: 'Performance Summary', icon: BarChart3, to: '/admin/performance-summary' },
       {
+        title: 'KPI Dashboard',
+        icon: ChartNoAxesColumn,
+        to: '/admin/exec-kpi',
+        allowedRoles: ['OWNER', 'SUPERVISOR'],
+      },
+      {
         title: 'Loyalty Dashboard',
         icon: ChartNoAxesColumn,
         to: '/admin/loyalty',
