@@ -82,6 +82,9 @@ const filters = reactive({
   search: '',
   status: '',
   ordering: '-created_at',
+  tgl_treatment_from: '',
+  tgl_treatment_to: '',
+  kota: '',
 })
 
 const pageSizeOptions = [10, 20, 50] as const
@@ -127,6 +130,9 @@ async function fetchBookings() {
       search: filters.search || undefined,
       status: filters.status || undefined,
       ordering: filters.ordering || undefined,
+      tgl_treatment_from: filters.tgl_treatment_from || undefined,
+      tgl_treatment_to: filters.tgl_treatment_to || undefined,
+      kota: filters.kota || undefined,
     })
     bookings.value = data.results
   } catch (error: any) {
@@ -307,25 +313,43 @@ onMounted(fetchBookings)
     </div>
 
     <div class="rounded-xl border bg-white px-4 py-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <Input
-        v-model="filters.search"
-        placeholder="Cari berdasarkan ID, nama, atau telepon..."
-        class="md:max-w-lg"
-      />
-      <select
-        v-model="filters.status"
-        class="h-10 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none md:w-48"
-      >
-        <option value="">Semua Status</option>
-        <option value="PENDING">PENDING</option>
-        <option value="CONFIRMED">CONFIRMED</option>
-        <option value="PAID">PAID</option>
-        <option value="ASSIGNED">ASSIGNED</option>
-        <option value="CHECKED_IN">CHECKED IN</option>
-        <option value="CHECKED_OUT">CHECKED OUT</option>
-        <option value="COMPLETED">COMPLETED</option>
-        <option value="CANCELLED">CANCELLED</option>
-      </select>
+      <div class="flex flex-wrap gap-2 items-center">
+        <Input
+          v-model="filters.search"
+          placeholder="Cari berdasarkan ID, nama, atau telepon..."
+          class="md:max-w-lg"
+        />
+        <select
+          v-model="filters.status"
+          class="h-10 rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none md:w-48"
+        >
+          <option value="">Semua Status</option>
+          <option value="PENDING">PENDING</option>
+          <option value="CONFIRMED">CONFIRMED</option>
+          <option value="PAID">PAID</option>
+          <option value="ASSIGNED">ASSIGNED</option>
+          <option value="CHECKED_IN">CHECKED IN</option>
+          <option value="CHECKED_OUT">CHECKED OUT</option>
+          <option value="COMPLETED">COMPLETED</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+
+        <input v-model="filters.tgl_treatment_from" type="date" class="h-10 rounded-md border px-3 py-2 text-sm outline-none" />
+        <input v-model="filters.tgl_treatment_to" type="date" class="h-10 rounded-md border px-3 py-2 text-sm outline-none" />
+        <select v-model="filters.kota" class="h-10 rounded-md border px-3 py-2 text-sm outline-none md:w-48">
+          <option value="">Semua Kota</option>
+          <option value="Serang">Serang</option>
+          <option value="Cilegon">Cilegon</option>
+          <option value="Batam">Batam</option>
+        </select>
+        <select v-model="filters.ordering" class="h-10 rounded-md border px-3 py-2 text-sm outline-none md:w-44">
+          <option value="-created_at">Terbaru</option>
+          <option value="created_at">Terlama</option>
+          <option value="-tgl_treatment">Tanggal Treatment (Desc)</option>
+          <option value="tgl_treatment">Tanggal Treatment (Asc)</option>
+        </select>
+      </div>
+
       <Button class="md:w-auto w-full" @click="fetchBookings">Terapkan</Button>
     </div>
 

@@ -40,6 +40,7 @@ const selectedLoyaltyVoucherCode = ref<string | null>(null)
 const layananOptions = ref<Layanan[]>([])
 const selectedLayananNames = ref<string[]>([])
 const expandedServiceCategory = ref('')
+const expandedServiceDetail = ref('')
 const bookedSlotsByDate = ref<Record<string, string[]>>({})
 const selectedReferralSources = ref<string[]>([])
 const referralOtherText = ref('')
@@ -503,11 +504,15 @@ function isServiceSelected(layananName: string) {
 
 function toggleServiceSelection(layananName: string) {
   if (isServiceSelected(layananName)) {
+    // Deselect: also close detail if it was opened for this layanan
     selectedLayananNames.value = selectedLayananNames.value.filter((name) => name !== layananName)
+    if (expandedServiceDetail.value === layananName) expandedServiceDetail.value = ''
     return
   }
 
+  // Select service and open its detail (only one detail open at a time)
   selectedLayananNames.value = [...selectedLayananNames.value, layananName]
+  expandedServiceDetail.value = layananName
 }
 
 function normalizeSlotToDisplay(slot: string): string {
@@ -979,10 +984,13 @@ async function submitBooking() {
     </section>
   </div>
 
-  <div v-else class="min-h-screen bg-sand-100 pt-20">
+    <div v-else class="min-h-screen bg-sand-100 pt-20">
     <PublicNavbar />
 
     <div class="mx-auto max-w-5xl space-y-6 p-6 md:p-10">
+      <div v-if="errorMessage" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sticky top-20 z-40">
+        {{ errorMessage }}
+      </div>
       <div class="grid gap-3 md:grid-cols-3">
         <div
           v-for="step in stepCards"
@@ -1021,9 +1029,7 @@ async function submitBooking() {
           />
         </div>
 
-        <div v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {{ errorMessage }}
-        </div>
+        <!-- moved errorMessage banner to top of the form for better visibility -->
 
         <div class="flex gap-3">
           <Button type="button" variant="outline" class="rounded-[7px] border-sand-300 bg-sand-50" @click="goBackToHome">Kembali</Button>
@@ -1344,7 +1350,7 @@ async function submitBooking() {
                     </div>
 
                     <div
-                      v-if="isServiceSelected(layanan.nama)"
+                      v-if="expandedServiceDetail === layanan.nama"
                       class="mt-3 border-t border-primary-100 pt-2 text-[11px] leading-5 text-grey-500"
                     >
                       {{ layanan.deskripsi || 'Perawatan premium untuk relaksasi tubuh dan pemulihan energi harian.' }}
